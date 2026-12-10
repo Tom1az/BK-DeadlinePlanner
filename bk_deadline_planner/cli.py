@@ -331,7 +331,7 @@ def cmd_test_notify(args) -> int:
 
 def cmd_ui(args) -> int:
     from .ui import serve
-    serve(args.port, open_browser=not args.no_open)
+    serve(args.port, open_browser=not args.no_open, background=args.background)
     return 0
 
 
@@ -351,6 +351,8 @@ def main(argv=None) -> int:
     d = sub.add_parser("demo"); d.add_argument("--no-open", action="store_true")
     sub.add_parser("test-notify")
     u = sub.add_parser("ui"); u.add_argument("--port", type=int, default=8765); u.add_argument("--no-open", action="store_true")
+    u.add_argument("--background", action="store_true",
+                   help="chạy ẩn (dùng cho shortcut Desktop): tự tắt khi không còn tab nào mở 10 phút")
     args = p.parse_args(argv)
     setup_logging(args.verbose)
     handler = {"run": cmd_run, "setup": cmd_setup, "courses": cmd_courses, "auth-gmail": cmd_auth_gmail,

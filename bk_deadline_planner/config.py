@@ -39,6 +39,7 @@ DEFAULTS: dict = {
         "dir": "output",
         "open_browser": "first_of_day",   # always | first_of_day | never
         "toast": True,
+        "ui_window": "app",               # app = own window (Chrome/Edge app mode) | browser = normal tab
     },
     "priority": {
         "remind_group_hours": 48,         # show "nhắc nhóm" when group item due within N hours

@@ -388,6 +388,9 @@ async function pollJob() {
   if ($('#p-schedule').classList.contains('on')) { loadTask(); loadLog(); }
 }
 
+// keep-alive: a server started from the Desktop shortcut stops itself when no tab is open
+setInterval(() => fetch('/api/ping').catch(() => {}), 60000);
+
 loadStatus().then(() => {
   const p = location.hash.slice(1);
   if (['dash', 'courses', 'accounts', 'schedule'].includes(p)) show(p);

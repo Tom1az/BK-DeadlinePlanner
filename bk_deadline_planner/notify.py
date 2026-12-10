@@ -48,6 +48,33 @@ def open_target(target: str | Path) -> None:
         _powershell(f"Start-Process '{lit}'")
 
 
+_APP_BROWSERS = [
+    "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe",
+    "/mnt/c/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    "/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "/mnt/c/Program Files/Microsoft/Edge/Application/msedge.exe",
+]
+
+
+def _app_browser() -> str | None:
+    found = [p for p in _APP_BROWSERS if Path(p).exists()]
+    if not found:  # per-user Chrome install
+        found = [str(p) for p in Path("/mnt/c/Users").glob("*/AppData/Local/Google/Chrome/Application/chrome.exe")]
+    return found[0] if found else None
+
+
+def open_app(url: str) -> None:
+    """Open url in its own window (Chrome/Edge "app mode": no tabs or address bar, own taskbar entry).
+    Falls back to a normal browser tab when neither browser is installed."""
+    exe = _app_browser() if is_wsl() else None
+    if not exe:
+        open_target(url)
+        return
+    subprocess.Popen([exe, f"--app={url}", "--window-size=1400,900"], cwd="/mnt/c",
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     start_new_session=True)
+
+
 def toast(title: str, lines: list[str], launch: str | None = None) -> None:
     if not is_wsl():
         log.info("toast (not WSL): %s %s", title, lines)

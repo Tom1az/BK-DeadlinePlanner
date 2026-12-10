@@ -6,12 +6,14 @@ behaves exactly like the CLI.
 """
 from __future__ import annotations
 
+import errno
 import json
 import os
 import subprocess
 import sys
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -52,6 +54,11 @@ class Job:
 
 JOB: Job | None = None
 JOB_LOCK = threading.Lock()
+
+# Background mode (Desktop shortcut, no console window): the server stops by itself once no
+# browser tab has talked to it for IDLE_EXIT seconds. Open tabs ping /api/ping every minute.
+IDLE_EXIT = 10 * 60
+LAST_SEEN = time.time()
 
 
 def start_job(label: str, *args: str) -> tuple[bool, str]:
@@ -236,9 +243,13 @@ class Handler(BaseHTTPRequestHandler):
         return host in ("127.0.0.1", "localhost")
 
     def do_GET(self) -> None:
+        global LAST_SEEN
         if not self._host_ok():
             return self._send(403, b"forbidden", "text/plain")
+        LAST_SEEN = time.time()
         path = self.path.split("?")[0]
+        if path == "/api/ping":
+            return self._json({"ok": True})
         if path == "/":
             return self._send(200, UI_HTML.read_bytes(), "text/html; charset=utf-8")
         if path in ("/favicon.png", "/favicon.ico") and FAVICON.exists():
@@ -305,13 +316,45 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": ok, "msg": msg})
 
 
-def serve(port: int = 8765, open_browser: bool = True) -> None:
-    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+def _idle_watchdog(srv: ThreadingHTTPServer) -> None:
+    while True:
+        time.sleep(30)
+        busy = JOB is not None and JOB.returncode is None
+        if not busy and time.time() - LAST_SEEN > IDLE_EXIT:
+            srv.shutdown()
+            return
+
+
+def serve(port: int = 8765, open_browser: bool = True, background: bool = False) -> None:
+    from .notify import open_app, open_target, toast
     url = f"http://127.0.0.1:{port}/"
+    opener = open_app if load_config().output.get("ui_window", "app") == "app" else open_target
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        # Already running (e.g. the Desktop shortcut was clicked twice): just open it.
+        try:
+            with urllib.request.urlopen(url + "api/ping", timeout=3):
+                pass
+        except Exception:  # noqa: BLE001
+            msg = f"Cổng {port} đang bị chương trình khác dùng. Thử: ./bk ui --port {port + 1}"
+            print(msg)
+            if background:
+                toast("BK-DeadlinePlanner không mở được", [msg])
+            elif open_browser:
+                input("Nhấn Enter để đóng…")
+            raise SystemExit(1) from None
+        print(f"Bảng điều khiển đã chạy sẵn ở {url}, mở trình duyệt vào đó.")
+        if open_browser:
+            opener(url)
+        return
     print(f"BK-DeadlinePlanner UI: {url}  (Ctrl+C để tắt)")
     if open_browser:
-        from .notify import open_target
-        threading.Timer(0.5, open_target, args=(url,)).start()
+        threading.Timer(0.5, opener, args=(url,)).start()
+    if background:
+        threading.Thread(target=_idle_watchdog, args=(srv,), daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

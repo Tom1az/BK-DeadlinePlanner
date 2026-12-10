@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
 # Wrapper: ./bk <command>   (see ./bk --help)
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# PYTHONPATH so it also works when started from elsewhere (e.g. the Desktop shortcut runs in C:\Windows)
+export PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}"
 exec "$DIR/.venv/bin/python" -m bk_deadline_planner "$@"

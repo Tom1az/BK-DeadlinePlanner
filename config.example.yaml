@@ -26,6 +26,7 @@ mail:
 output:
   open_browser: first_of_day   # always | first_of_day | never  (a toast is shown on every run)
   toast: true
+  ui_window: app               # app = control panel in its own window (Chrome/Edge app mode) | browser = normal tab
 
 priority:
   remind_group_hours: 48       # "nhắc nhóm" when a group item is due within this many hours
