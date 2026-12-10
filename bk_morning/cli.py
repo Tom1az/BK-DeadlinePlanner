@@ -65,11 +65,41 @@ def _teacher_list(client, courses: list[dict], cfg: Config, state: State) -> lis
 
 
 # ------------------------------------------------------------------ run
+def render_dashboard(cfg: Config, courses: list[dict], events: list[dict], *, now: int, errors: list[str],
+                     stale: bool, lms_fetched: int | None, teacher_mails: list[dict], other_mails: list[dict]):
+    from .priority import build_items, done_items
+    from .render import render
+
+    # Only current-semester courses; personal/site events (no course) are kept.
+    current_ids = {c["id"] for c in courses}
+    events = [e for e in events if e["course_id"] in current_ids
+              or (not e["course_id"] or e.get("scope") in ("user", "site"))]
+    done = done_items(events, cfg.courses, now)
+    items = build_items(events, cfg.courses, cfg.priority["remind_group_hours"], now)
+    unclassified = [c["shortname"] for c in courses if c["shortname"] not in cfg.courses]
+    out = cfg.output_dir / "dashboard.html"
+    stats = render(out, items=items, done=done, teacher_mails=teacher_mails, other_mails=other_mails,
+                   errors=errors, stale=stale, lms_fetched=lms_fetched,
+                   unclassified_courses=unclassified, mail_cfg=cfg.mail)
+    return out, stats, items
+
+
+def rerender_cached() -> None:
+    """Re-render dashboard.html from the last LMS snapshot + last mail results (no network)."""
+    cfg, state = load_config(), State()
+    snap = state.data.get("lms_snapshot")
+    if not snap:
+        raise RuntimeError("Chưa có dữ liệu LMS, hãy bấm Cập nhật ngay trước")
+    last = state.data.get("last_render") or {}
+    render_dashboard(cfg, snap["courses"], snap["events"], now=int(time.time()),
+                     errors=last.get("errors", []), stale=last.get("stale", False),
+                     lms_fetched=last.get("lms_fetched", snap["fetched_at"]),
+                     teacher_mails=last.get("teacher_mails", []), other_mails=last.get("other_mails", []))
+
+
 def cmd_run(args) -> int:
     from .mail import collect_mail
     from .notify import file_url, open_target, toast
-    from .priority import build_items, done_items
-    from .render import render
 
     cfg, state = load_config(), State()
     now = int(time.time())
@@ -101,15 +131,6 @@ def cmd_run(args) -> int:
             courses, events, teachers = snap["courses"], snap["events"], snap.get("teachers", [])
             stale, lms_fetched = True, snap["fetched_at"]
 
-    # Only current-semester courses; personal/site events (no course) are kept.
-    current_ids = {c["id"] for c in courses}
-    events = [e for e in events if e["course_id"] in current_ids
-              or (not e["course_id"] or e.get("scope") in ("user", "site"))]
-
-    done = done_items(events, cfg.courses, now)
-    items = build_items(events, cfg.courses, cfg.priority["remind_group_hours"], now)
-    unclassified = [c["shortname"] for c in courses if c["shortname"] not in cfg.courses]
-
     teacher_mails, other_mails = [], []
     if cfg.mail.get("accounts"):
         own = {f"{cfg.username}@{cfg.mail['domain']}".lower()} if cfg.username else set()
@@ -118,10 +139,12 @@ def cmd_run(args) -> int:
         if not cfg.mail.get("show_other_domain_mail", True):
             other_mails = []
 
-    out = cfg.output_dir / "dashboard.html"
-    stats = render(out, items=items, done=done, teacher_mails=teacher_mails, other_mails=other_mails,
-                   errors=errors, stale=stale, lms_fetched=lms_fetched,
-                   unclassified_courses=unclassified, mail_cfg=cfg.mail)
+    # Kept so the dashboard can be re-rendered (e.g. after changing a submitter) without refetching.
+    state.data["last_render"] = {"errors": errors, "stale": stale, "lms_fetched": lms_fetched,
+                                 "teacher_mails": teacher_mails, "other_mails": other_mails}
+    out, stats, items = render_dashboard(cfg, courses, events, now=now, errors=errors, stale=stale,
+                                         lms_fetched=lms_fetched, teacher_mails=teacher_mails,
+                                         other_mails=other_mails)
     state.record_run(lms_ok, not any(e.startswith("Mail") for e in errors))
     state.save()
     log.info("dashboard written: %s %s", out, stats)

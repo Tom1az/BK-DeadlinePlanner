@@ -32,6 +32,7 @@ class Item:
     bucket: str = "later"
     score: float = 0.0
     remind: bool = False
+    overridden: bool = False       # this exact deadline has its own setting (set from the dashboard)
     tags: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
@@ -39,16 +40,19 @@ class Item:
 
 
 def resolve_mode(course_cfg: dict | None, title: str) -> tuple[str, str]:
-    """Course-level mode, optionally overridden per assignment (substring match on title)."""
+    """Course-level mode, optionally overridden per assignment.
+    An override keyed by the exact title wins; otherwise the first key that is a substring of the title."""
     if not course_cfg:
         return "unclassified", ""
     mode = course_cfg.get("mode", "unclassified")
     submitter = course_cfg.get("submitter", "") or ""
-    for key, ov in (course_cfg.get("overrides") or {}).items():
-        if key and key.lower() in title.lower():
-            mode = ov.get("mode", mode)
-            submitter = ov.get("submitter", submitter if mode == "group" else "") or ""
-            break
+    overrides = course_cfg.get("overrides") or {}
+    ov = overrides.get(title)
+    if ov is None:
+        ov = next((v for k, v in overrides.items() if k and k.lower() in title.lower()), None)
+    if ov:
+        mode = ov.get("mode", mode)
+        submitter = ov.get("submitter", submitter if mode == "group" else "") or ""
     if mode == "group" and not submitter:
         submitter = "?"
     return mode, submitter
@@ -92,6 +96,7 @@ def build_items(events: list[dict], courses_cfg: dict, remind_hours: float, now:
             course_name=(ccfg or {}).get("name") or e["course_name"],
             module=e["module"], due=int(e["due"]), url=e["url"], action=e.get("action", ""),
             mode=mode, submitter=submitter, hours_left=(int(e["due"]) - now) / 3600,
+            overridden=e["title"] in ((ccfg or {}).get("overrides") or {}),
         )
         score_item(it, remind_hours)
         items.append(it)

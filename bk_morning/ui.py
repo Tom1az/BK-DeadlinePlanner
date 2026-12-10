@@ -153,14 +153,49 @@ def save_courses(payload: list[dict]) -> None:
         entry = {"name": c.get("fullname", ""), "mode": mode}
         if mode == "group":
             entry["submitter"] = (c.get("submitter") or "").strip()
-        ov = {t: v for t, v in (c.get("overrides") or {}).items() if v.get("mode") in ("self", "group")}
+        ov = {t: v for t, v in (c.get("overrides") or {}).items() if v.get("mode") in ("self", "group", "ignore")}
         for v in ov.values():
-            if v["mode"] == "self":
+            if v["mode"] != "group":
                 v.pop("submitter", None)
         if ov:
             entry["overrides"] = ov
         cfg.courses[short] = entry
     cfg.save()
+
+
+def save_assignment(body: dict) -> str:
+    """Per-deadline submitter, set from a dashboard card. Stored as an override keyed by the exact title."""
+    cfg = load_config()
+    short, title, mode = body["course"], body["title"], body.get("mode")
+    course = cfg.courses.get(short)
+    if not course or course.get("mode") not in ("self", "group"):
+        raise ValueError(f"Môn {short} chưa được phân loại, hãy chọn Tự nộp / Nhóm trong tab Môn học trước")
+    overrides = course.get("overrides") or {}
+    if mode == "default":
+        overrides.pop(title, None)
+        msg = "Đã trả bài về theo cài đặt của môn"
+    elif mode == "self":
+        overrides[title] = {"mode": "self"}
+        msg = "Đã đổi: tự nộp"
+    elif mode == "ignore":
+        overrides[title] = {"mode": "ignore"}
+        msg = "Đã bỏ qua bài này (bật lại trong tab Môn học)"
+    elif mode == "group":
+        who = (body.get("submitter") or "").strip()
+        if not who:
+            raise ValueError("Hãy nhập tên người nộp")
+        overrides[title] = {"mode": "group", "submitter": who}
+        msg = f"Đã đổi: {who} nộp"
+    else:
+        raise ValueError(f"mode không hợp lệ: {mode}")
+    if overrides:
+        course["overrides"] = overrides
+    else:
+        course.pop("overrides", None)
+    cfg.save()
+    from .cli import rerender_cached
+    rerender_cached()
+    return msg
 
 
 def save_accounts(payload: list[dict]) -> None:
@@ -255,6 +290,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/courses":
                 save_courses(body["courses"])
                 ok, msg = True, "Đã lưu phân loại môn"
+            elif path == "/api/assignment":
+                ok, msg = True, save_assignment(body)
             elif path == "/api/accounts":
                 save_accounts(body["accounts"])
                 ok, msg = True, "Đã lưu danh sách hộp thư"

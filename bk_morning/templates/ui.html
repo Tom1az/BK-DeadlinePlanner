@@ -265,7 +265,8 @@ function renderCourses() {
         <td><select data-ov="${i}" data-j="${j}">
           <option value="" ${!ov.mode ? 'selected' : ''}>Theo môn</option>
           <option value="self" ${ov.mode === 'self' ? 'selected' : ''}>Tự nộp</option>
-          <option value="group" ${ov.mode === 'group' ? 'selected' : ''}>Nhóm</option></select></td>
+          <option value="group" ${ov.mode === 'group' ? 'selected' : ''}>Nhóm</option>
+          <option value="ignore" ${ov.mode === 'ignore' ? 'selected' : ''}>Bỏ qua</option></select></td>
         <td><input type="text" data-ovsub="${i}" data-j="${j}" value="${esc(ov.submitter || '')}" placeholder="Người nộp" ${ov.mode === 'group' ? '' : 'disabled'}></td><td></td></tr>`;
     });
   });
@@ -296,6 +297,20 @@ $('#saveCourses').onclick = async () => {
   if (missing.length && !confirm(`Chưa điền người nộp cho: ${missing.join(', ')}. Vẫn lưu?`)) return;
   const r = await api('/api/courses', {courses}); toast(r.msg); if (r.ok) $('#coursesDirty').hidden = true;
 };
+
+// Submitter changed from a dashboard card: patch the local copy so unsaved edits here are kept
+// and a later "Lưu" doesn't overwrite the dashboard change.
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || e.data?.type !== 'bk-assignment') return;
+  const {course, title, mode, submitter} = e.data;
+  const c = courses.find(x => x.shortname === course); if (!c) return;
+  if (mode === 'default') delete c.overrides[title];
+  else c.overrides[title] = mode === 'group' ? {mode, submitter} : {mode};
+  if (!c.assignments.includes(title)) c.assignments.push(title);
+  renderCourses();
+  toast(mode === 'default' ? 'Đã trả bài về theo cài đặt của môn' : mode === 'self' ? 'Đã đổi: tự nộp'
+        : mode === 'ignore' ? 'Đã bỏ qua bài này (bật lại trong tab Môn học)' : `Đã đổi: ${submitter} nộp`);
+});
 
 // ---------- accounts
 function renderAccounts() {

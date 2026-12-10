@@ -61,7 +61,24 @@
   .col h3 { font-size: 13px; margin: 2px 4px 10px; display: flex; gap: 6px; align-items: center; }
   .col h3 .count { color: var(--ink-3); font-weight: 400; margin-left: auto; }
   .card { display: block; text-decoration: none; border: 1px solid var(--hair); border-radius: 8px; padding: 9px 10px;
-          margin-bottom: 8px; background: var(--surface); transition: border-color .15s; }
+          margin-bottom: 8px; background: var(--surface); transition: border-color .15s; cursor: pointer; }
+  .card .title a { text-decoration: none; }
+  .card .title a:hover { text-decoration: underline; }
+  .edit { border: 1px dashed var(--base); background: transparent; color: var(--ink-3); border-radius: 999px;
+          font: inherit; font-size: 11px; padding: 1px 7px; cursor: pointer; }
+  .edit:hover { color: var(--ink); border-color: var(--ink-3); }
+  .badge.ov { font-size: 10px; color: var(--ink-3); border-style: dotted; }
+  .pop { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--ring); border-radius: 8px; background: var(--bg);
+         font-size: 12px; cursor: default; }
+  .pop label { display: flex; align-items: center; gap: 6px; margin: 3px 0; cursor: pointer; }
+  .pop input[name=who] { margin: 2px 0 4px 22px; width: calc(100% - 22px); font: inherit; padding: 3px 6px;
+                         border: 1px solid var(--base); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .pop .act { display: flex; gap: 6px; margin-top: 6px; }
+  .pop .act button { font: inherit; font-size: 12px; padding: 3px 12px; border-radius: 6px; cursor: pointer;
+                     border: 1px solid var(--ring); background: var(--surface); color: var(--ink); }
+  .pop .act button[type=submit] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .pop .msg { color: var(--critical); margin-top: 4px; }
+  .pop .msg:empty { display: none; }
   .card:hover { border-color: var(--ink-3); }
   .card .course { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ink-2); text-transform: uppercase; }
   .card .title { font-weight: 600; margin: 2px 0 6px; }
@@ -143,10 +160,11 @@
     <div class="col" style="--c:var(--{{ color }})">
       <h3>{{ icon }} {{ label }} <span class="count" data-count="{{ key }}">{{ buckets[key]|length }}</span></h3>
       {% for it in buckets[key] %}
-      <a class="card {{ it.mode }}{% if it.overdue %} overdue{% endif %}" href="{{ it.url }}" target="_blank" rel="noopener"
-         data-mode="{{ it.mode }}" data-bucket="{{ key }}">
+      <div class="card {{ it.mode }}{% if it.overdue %} overdue{% endif %}" data-url="{{ it.url }}"
+         data-mode="{{ it.mode }}" data-bucket="{{ key }}" data-course="{{ it.course_short }}" data-title="{{ it.title }}"
+         data-submitter="{{ it.submitter if it.submitter != '?' else '' }}" data-ov="{{ 1 if it.overridden else 0 }}">
         <div class="course">{{ it.course_short }}</div>
-        <div class="title">{{ it.title }}</div>
+        <div class="title"><a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title }}</a></div>
         <div class="row">
           <span class="left" data-due="{{ it.due }}"></span>
           <span class="due">· {{ it.due_label }}</span>
@@ -158,8 +176,10 @@
           {% else %}<span class="badge unc">❔ Chưa phân loại</span>{% endif %}
           {% if 'quiz' in it.tags %}<span class="badge quiz">📝 Quiz</span>{% endif %}
           {% if it.remind %}<span class="badge group">🔔 Nhắc {{ it.submitter }}</span>{% endif %}
+          {% if it.overridden %}<span class="badge ov" title="Bài này được chỉnh riêng, khác cài đặt của môn">chỉnh riêng</span>{% endif %}
+          {% if it.mode in ('self', 'group') %}<button type="button" class="edit" title="Đổi người nộp bài này">✎ Đổi</button>{% endif %}
         </div>
-      </a>
+      </div>
       {% else %}
       <div class="empty">Không có gì 🎉</div>
       {% endfor %}
@@ -227,6 +247,16 @@
     </div>
   </div>
 
+  <form class="pop" id="pop" hidden>
+    <label><input type="radio" name="m" value="self"> 👤 Tôi tự nộp</label>
+    <label><input type="radio" name="m" value="group"> 👥 Nhóm, người nộp:</label>
+    <input name="who" list="whoList" placeholder="Tên người nộp" autocomplete="off">
+    <label><input type="radio" name="m" value="ignore"> 🚫 Bỏ qua (ẩn bài này)</label>
+    <div class="act"><button type="submit">Lưu</button><button type="button" data-close>Huỷ</button></div>
+    <div class="msg"></div>
+  </form>
+  <datalist id="whoList">{% for s in submitters %}<option value="{{ s }}">{% endfor %}</datalist>
+
   <footer>bk-morning · dữ liệu chỉ lưu trên máy bạn</footer>
 </div>
 
@@ -243,6 +273,56 @@ function leftLabel(due) {
 }
 function tick() { document.querySelectorAll('[data-due]').forEach(el => el.textContent = leftLabel(+el.dataset.due)); }
 tick(); setInterval(tick, 30000);
+
+// ---- cards: click anywhere opens the LMS page; "✎ Đổi" changes the submitter of that one deadline
+document.querySelectorAll('.card').forEach(c => c.addEventListener('click', ev => {
+  if (ev.target.closest('a, button, input, label, form')) return;
+  window.open(c.dataset.url, '_blank', 'noopener');
+}));
+(function () {
+  const pop = document.getElementById('pop'), msg = pop.querySelector('.msg'), who = pop.elements.who;
+  // Saving needs the local control panel server (./bk ui); a file:// dashboard is read-only.
+  const LIVE = location.protocol.startsWith('http') && location.pathname === '/dashboard';
+  let card = null;
+  const close = () => { pop.hidden = true; card = null; };
+  document.querySelectorAll('.card .edit').forEach(b => b.addEventListener('click', ev => {
+    ev.stopPropagation();
+    const c = b.closest('.card');
+    if (card === c) return close();
+    card = c;
+    c.appendChild(pop);
+    pop.hidden = false;
+    pop.elements.m.value = c.dataset.mode;
+    who.value = c.dataset.submitter;
+    msg.textContent = LIVE ? '' : 'Mở dashboard trong bảng điều khiển (./bk ui) để lưu thay đổi.';
+    pop.querySelector('[type=submit]').disabled = !LIVE;
+    (c.dataset.mode === 'group' ? who : pop.querySelector('input[value=self]')).focus();
+  }));
+  who.addEventListener('focus', () => { pop.elements.m.value = 'group'; });
+  pop.querySelector('[data-close]').addEventListener('click', close);
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); });
+  document.addEventListener('click', ev => { if (card && !ev.target.closest('#pop')) close(); });
+  pop.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const body = {course: card.dataset.course, title: card.dataset.title,
+                  mode: pop.elements.m.value, submitter: who.value.trim()};
+    if (!body.mode) { msg.textContent = 'Chọn một lựa chọn.'; return; }
+    if (body.mode === 'group' && !body.submitter) { msg.textContent = 'Nhập tên người nộp.'; who.focus(); return; }
+    pop.querySelector('[type=submit]').disabled = true;
+    try {
+      const r = await fetch('/api/assignment', {method: 'POST', body: JSON.stringify(body),
+        headers: {'Content-Type': 'application/json', 'X-BK': '1'}});
+      if (r.status === 404) throw new Error('Bảng điều khiển đang chạy bản cũ. Tắt ./bk ui (Ctrl+C) rồi chạy lại.');
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.msg);
+      if (window.parent !== window) window.parent.postMessage({type: 'bk-assignment', ...body}, location.origin);
+      location.reload();
+    } catch (e) {
+      msg.textContent = e.message || 'Không lưu được';
+      pop.querySelector('[type=submit]').disabled = false;
+    }
+  });
+})();
 
 // ---- filters
 document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {

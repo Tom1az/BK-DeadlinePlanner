@@ -32,7 +32,8 @@ priority:
 
 # Filled by `./bk setup`. Key = course shortname on LMS.
 # mode: self (tôi tự nộp) | group (người khác nộp) | ignore (không theo dõi)
-# overrides: per-assignment exceptions, matched by a substring of the assignment title.
+# overrides: per-assignment exceptions (mode self | group | ignore). A key equal to the full title wins;
+#            otherwise the first key that is a substring of the title is used. The dashboard "✎ Đổi" button writes these.
 courses:
   # CO3093:
   #   name: Mạng máy tính

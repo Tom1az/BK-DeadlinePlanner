@@ -36,7 +36,7 @@ cp config.example.yaml config.yaml     # nếu chưa có
 | Khu vực | Chức năng |
 |---|---|
 | Thanh trên cùng | **Cập nhật ngay** (lấy dữ liệu mới) và thời gian lần chạy cuối |
-| **Dashboard** | Xem report hiện tại |
+| **Dashboard** | Xem report hiện tại. Bấm **✎ Đổi** trên từng thẻ deadline để chuyển giữa *Tự nộp* và *Nhóm* (kèm tên người nộp) hoặc *Bỏ qua* riêng bài đó. Thay đổi được lưu vào `config.yaml` và áp dụng ngay, không cần chạy lại |
 | **Môn học** | Chọn *Tự nộp / Nhóm / Bỏ qua* cho từng môn, điền tên người nộp. Bấm "N bài ▾" để chỉnh riêng từng bài nộp |
 | **Tài khoản** | Tài khoản HCMUT, nút *Kiểm tra đăng nhập* / *Đăng nhập thủ công*; danh sách hộp thư và nút *Cấp quyền* Gmail; *Gửi thông báo thử* |
 | **Lịch chạy & log** | Đăng ký hoặc gỡ lịch 9h·15h·21h, xem lần chạy kế tiếp và kết quả, xem log |
@@ -78,7 +78,7 @@ Tool đọc mail qua Gmail API với quyền **chỉ đọc**, không lưu mật
 2. **APIs & Services → Library**, bật **Gmail API**.
 3. **OAuth consent screen** (Google Auth Platform): chọn User type **External** và điền tên app cùng email của bạn.
    - Trong mục *Audience*, bấm **Publish app** để chuyển sang *In production*. Nếu để chế độ *Testing*, token sẽ hết hạn sau 7 ngày. App chưa được Google xác minh vẫn dùng được: lúc cấp quyền bạn sẽ thấy cảnh báo, bấm *Advanced → Go to bk-morning (unsafe)*.
-4. **Credentials → Create credentials → OAuth client ID**, chọn loại **Desktop app**, rồi tải file JSON về.
+4. **Clients → + Create client** (giao diện cũ gọi là *Credentials → Create credentials → OAuth client ID*), chọn loại **Desktop app** → **Create**, rồi bấm **Download JSON** để tải file về.
 5. Copy file đó vào WSL:
    ```bash
    cp /mnt/c/Users/<tên-bạn>/Downloads/client_secret_*.json ~/.config/bk-morning/google_client_secret.json

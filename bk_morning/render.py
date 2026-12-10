@@ -65,6 +65,7 @@ def render(out_path: Path, *, items: list[Item], done: list[dict], teacher_mails
         stale=stale, errors=errors, stats=stats, columns=COLUMNS, buckets=buckets,
         teacher_mails=teacher_mails, other_mails=other_mails, reminders=reminders, done=done,
         unclassified_courses=unclassified_courses, now=now,
+        submitters=sorted({d["submitter"] for d in dicts + done if d.get("submitter") not in ("", "?", None)}),
         mail_days=mail_cfg["lookback_days"], mail_domain=mail_cfg["domain"],
         items_json=json.dumps(
             [{k: d[k] for k in ("title", "course_short", "due", "bucket", "mode", "overdue")} for d in dicts],
