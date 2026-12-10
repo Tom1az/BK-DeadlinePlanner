@@ -1,185 +1,295 @@
-# bk-morning ☀️
+<div align="center">
 
-Mỗi ngày 9h, 15h, 21h, tool tự đăng nhập LMS HCMUT và đọc mail, rồi tạo một **dashboard** gồm:
+<img src="assets/logo.png" alt="BK-DeadlinePlanner logo" width="128">
 
-- Deadline của **các môn học kỳ hiện tại**, lấy từ **Lịch (Calendar)** trên Dashboard LMS, chia theo mức gấp (🔴 24h / 🟠 3 ngày / 🟡 tuần này / 🟢 hơn 7 ngày), kèm biểu đồ 14 ngày tới.
-- Tự nhận biết bài **đã nộp** (bởi bạn hoặc nhóm) để không nhắc nữa. Các sự kiện không phải bài nộp (thông báo, giờ mở quiz…) được gắn nhãn 📌 Sự kiện.
-- Nhãn **tự nộp / nhóm nộp**, cài theo môn và có thể chỉnh riêng từng bài. Bài nhóm sắp đến hạn hiện lời nhắc "🔔 Nhắc <tên> nộp".
-- **Mail từ giảng viên** (trong mail trường và Gmail cá nhân). Giảng viên được nhận diện bằng danh sách lấy từ trang Participants của từng môn trên LMS.
-- Toast thông báo trên Windows sau mỗi lần chạy. Trình duyệt chỉ tự mở dashboard ở lần chạy đầu tiên trong ngày.
+# BK-DeadlinePlanner
 
-Mọi thao tác đều làm được trên **bảng điều khiển web** (`./bk ui`) hoặc bằng **dòng lệnh** (`./bk <lệnh>`). Dữ liệu chỉ lưu trên máy bạn.
+**Gom deadline LMS và mail giảng viên của sinh viên Bách Khoa (HCMUT) vào một dashboard duy nhất.**
+
+![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Platform](https://img.shields.io/badge/platform-Windows%20%2B%20WSL-0078D6?logo=windows&logoColor=white)
+![Playwright](https://img.shields.io/badge/LMS-Playwright-2EAD33?logo=playwright&logoColor=white)
+![Gmail API](https://img.shields.io/badge/Gmail%20API-read--only-EA4335?logo=gmail&logoColor=white)
+
+[Tính năng](#tính-năng) · [Cài đặt](#cài-đặt) · [Thiết lập](#thiết-lập-lần-đầu) · [Sử dụng](#sử-dụng) · [Cấu hình](#cấu-hình) · [Xử lý sự cố](#xử-lý-sự-cố) · [Đóng góp](#đóng-góp)
+
+</div>
 
 ---
 
-## 1. Cài đặt (một lần, trong WSL)
+Mỗi ngày lúc **9h, 15h, 21h**, BK-DeadlinePlanner tự đăng nhập [LMS HCMUT](https://lms.hcmut.edu.vn), đọc hộp thư của bạn rồi tạo một dashboard cho biết hôm nay cần làm gì, bài nào nhóm nộp hộ và giảng viên vừa gửi mail gì. Mọi dữ liệu chỉ nằm trên máy bạn.
+
+## Tính năng
+
+- 📅 **Deadline học kỳ hiện tại**: lấy từ Lịch (Calendar) trên LMS và chia theo mức gấp: 🔴 24h · 🟠 3 ngày · 🟡 tuần này · 🟢 hơn 7 ngày. Có kèm biểu đồ 14 ngày tới.
+- ✅ **Tự nhận biết bài đã nộp** (bởi bạn hoặc bạn cùng nhóm) để không nhắc nữa. Thông báo, giờ mở quiz… được gắn nhãn 📌 *Sự kiện* thay vì tính là việc phải làm.
+- 👥 **Tự nộp / nhóm nộp**: cài theo môn, rồi chỉnh riêng từng bài ngay trên dashboard bằng nút **✎ Đổi** (tự nộp, nhóm kèm tên người nộp, hoặc bỏ qua). Bài nhóm sắp đến hạn hiện lời nhắc "🔔 Nhắc *tên* nộp".
+- ✉️ **Mail giảng viên** từ cả mail trường và Gmail cá nhân. Giảng viên được nhận diện từ trang *Participants* của từng môn trên LMS.
+- 🔔 **Thông báo Windows** sau mỗi lần chạy. Trình duyệt chỉ tự mở dashboard ở lần chạy đầu tiên trong ngày.
+- 🖥️ **Bảng điều khiển web** (`./bk ui`) cho mọi thao tác. Ai thích terminal thì có **CLI** (`./bk <lệnh>`) tương ứng.
+- 🔒 **Riêng tư**: không có server trung gian. Gmail chỉ có quyền đọc, mật khẩu và token chỉ lưu trên máy.
+
+> Muốn xem thử giao diện trước khi cài đặt tài khoản? Chạy `./bk demo` để xem dashboard với dữ liệu giả.
+
+## Yêu cầu
+
+| | |
+|---|---|
+| Hệ điều hành | Windows 10/11 + **WSL2** (Ubuntu). Lịch chạy và thông báo dùng Task Scheduler / toast của Windows |
+| Python | 3.10 trở lên (trong WSL) |
+| Tài khoản | Tài khoản HCMUT (SSO). Muốn đọc mail thì cần thêm một Google Cloud project miễn phí |
+
+## Cài đặt
 
 ```bash
-cd ~/workspace/bk-morning
+git clone https://github.com/Tom1az/BK-DeadlinePlanner.git
+cd BK-DeadlinePlanner
+
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m playwright install chromium
 # Nếu Chromium báo thiếu thư viện hệ thống:
 sudo .venv/bin/python -m playwright install-deps chromium
 
-cp config.example.yaml config.yaml     # nếu chưa có
+cp config.example.yaml config.yaml
 ```
 
-## 2. Mở bảng điều khiển
+Mở bảng điều khiển:
 
 ```bash
 ./bk ui                          # mở http://127.0.0.1:8765 trong trình duyệt Windows
-./scripts/install_shortcut.sh    # (tuỳ chọn) tạo icon "bk-morning" trên Desktop để mở nhanh
+./scripts/install_shortcut.sh    # (tuỳ chọn) tạo icon BK-DeadlinePlanner trên Desktop
 ```
 
-Đóng terminal (hoặc Ctrl+C) là tắt bảng điều khiển. Việc tự chạy 9h/15h/21h **không cần** bảng điều khiển đang mở.
+- Mở bằng `./bk ui`: đóng terminal (hoặc Ctrl+C) là tắt bảng điều khiển.
+- Mở bằng **icon Desktop**: chạy ẩn, không có cửa sổ terminal, và tự tắt khoảng 10 phút sau khi bạn đóng cửa sổ. Bấm icon lúc nó đang chạy thì chỉ mở lại cửa sổ.
 
-| Khu vực | Chức năng |
-|---|---|
-| Thanh trên cùng | **Cập nhật ngay** (lấy dữ liệu mới) và thời gian lần chạy cuối |
-| **Dashboard** | Xem report hiện tại. Bấm **✎ Đổi** trên từng thẻ deadline để chuyển giữa *Tự nộp* và *Nhóm* (kèm tên người nộp) hoặc *Bỏ qua* riêng bài đó. Thay đổi được lưu vào `config.yaml` và áp dụng ngay, không cần chạy lại |
-| **Môn học** | Chọn *Tự nộp / Nhóm / Bỏ qua* cho từng môn, điền tên người nộp. Bấm "N bài ▾" để chỉnh riêng từng bài nộp |
-| **Tài khoản** | Tài khoản HCMUT, nút *Kiểm tra đăng nhập* / *Đăng nhập thủ công*; danh sách hộp thư và nút *Cấp quyền* Gmail; *Gửi thông báo thử* |
-| **Lịch chạy & log** | Đăng ký hoặc gỡ lịch 9h·15h·21h, xem lần chạy kế tiếp và kết quả, xem log |
-| Khung góc phải | Output của tác vụ đang chạy (cập nhật, kiểm tra LMS, cấp quyền…) |
+Bảng điều khiển mở trong **cửa sổ riêng** như một app (chế độ app của Chrome, hoặc Edge nếu máy không có Chrome): không có thanh địa chỉ hay tab, có logo riêng trên taskbar. Muốn mở thành tab thường thì đặt `output.ui_window: browser`.
 
-## 3. Thiết lập lần đầu
+Việc tự chạy 9h/15h/21h **không cần** bảng điều khiển đang mở.
 
-Làm lần lượt các bước dưới. Mỗi bước có cách làm trên **UI** và lệnh **CLI** tương ứng.
+## Thiết lập lần đầu
 
-### Bước 1: Tài khoản HCMUT
-- **UI:** tab *Tài khoản*, nhập tên đăng nhập và mật khẩu, bấm **Lưu**, rồi bấm **Kiểm tra đăng nhập**. Khung góc phải sẽ in danh sách môn và deadline.
-- **CLI:** `cp .env.example .env && chmod 600 .env`, sửa file `.env`, rồi chạy `./bk courses`.
+Làm lần lượt 6 bước dưới. Mỗi bước có cách làm trên **UI** và lệnh **CLI** tương ứng.
+
+### 1. Tài khoản HCMUT
+
+- **UI:** tab *Tài khoản*, nhập tên đăng nhập và mật khẩu, bấm **Lưu**, rồi **Kiểm tra đăng nhập**. Khung góc phải sẽ in danh sách môn và deadline.
+- **CLI:** `cp .env.example .env && chmod 600 .env`, sửa `.env`, rồi chạy `./bk courses`.
 
 Nếu SSO có captcha hoặc OTP, bấm **Đăng nhập thủ công…** (CLI: `./bk login`). Một cửa sổ trình duyệt thật sẽ mở ra để bạn đăng nhập một lần, sau đó tool dùng lại phiên đó.
 
-### Bước 2: Lấy danh sách môn
-- **UI:** bấm **Cập nhật ngay**. Tab *Môn học* sẽ hiện các môn của học kỳ hiện tại.
-- **CLI:** `./bk run --no-open`.
+### 2. Lấy danh sách môn
 
-### Bước 3: Phân loại môn: tự nộp hay nộp nhóm
-- **UI:** tab *Môn học*. Với mỗi môn chọn *Tự nộp*, *Nhóm* (rồi điền tên người nộp) hoặc *Bỏ qua* (không theo dõi môn đó). Với những bài khác chế độ của môn, bấm "N bài ▾" và chọn riêng. Bấm **Lưu**, rồi bấm **Cập nhật ngay** để dashboard áp dụng.
-- **CLI:** `./bk setup` (trả lời từng câu hỏi), hoặc sửa tay `config.yaml`:
+- **UI:** bấm **Cập nhật ngay**. Tab *Môn học* sẽ hiện các môn của học kỳ hiện tại.
+- **CLI:** `./bk run --no-open`
+
+### 3. Phân loại môn: tự nộp hay nhóm nộp
+
+- **UI:** tab *Môn học*. Với mỗi môn chọn *Tự nộp*, *Nhóm* (rồi điền tên người nộp) hoặc *Bỏ qua* (không theo dõi). Bấm **Lưu**, rồi **Cập nhật ngay**.
+- **Từng bài:** trên dashboard, bấm **✎ Đổi** ở thẻ deadline. Thay đổi được lưu và áp dụng ngay, không cần chạy lại. Bài đã *Bỏ qua* có thể bật lại ở tab *Môn học* → "N bài ▾".
+- **CLI:** `./bk setup` (hỏi đáp trong terminal), hoặc sửa tay `config.yaml`:
 
 ```yaml
 courses:
   CO3093:
     mode: self              # self = tự nộp | group = nhóm | ignore = bỏ qua
-    overrides:              # ngoại lệ theo bài, khớp theo một phần tên bài
+    overrides:              # ngoại lệ theo bài: đúng tên bài, hoặc một phần tên bài
       "Bài tập lớn": { mode: group, submitter: "Nguyễn Văn A" }
+      "Lab 0 - Warm up": { mode: ignore }
   CO3101:
     mode: group
     submitter: "Trần Thị B"
 ```
 
-### Bước 4: Gmail (mail trường và Gmail cá nhân)
-Tool đọc mail qua Gmail API với quyền **chỉ đọc**, không lưu mật khẩu Google. Bạn cần tạo OAuth client một lần (miễn phí):
+### 4. Gmail (mail trường và Gmail cá nhân)
 
-1. Vào https://console.cloud.google.com, tạo project mới (ví dụ `bk-morning`).
+Tool đọc mail qua Gmail API với quyền **chỉ đọc** (`gmail.readonly`) và không lưu mật khẩu Google. Bạn cần tạo một OAuth client (miễn phí, làm một lần):
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com), tạo project mới (ví dụ `BK-DeadlinePlanner`).
 2. **APIs & Services → Library**, bật **Gmail API**.
-3. **OAuth consent screen** (Google Auth Platform): chọn User type **External** và điền tên app cùng email của bạn.
-   - Trong mục *Audience*, bấm **Publish app** để chuyển sang *In production*. Nếu để chế độ *Testing*, token sẽ hết hạn sau 7 ngày. App chưa được Google xác minh vẫn dùng được: lúc cấp quyền bạn sẽ thấy cảnh báo, bấm *Advanced → Go to bk-morning (unsafe)*.
-4. **Clients → + Create client** (giao diện cũ gọi là *Credentials → Create credentials → OAuth client ID*), chọn loại **Desktop app** → **Create**, rồi bấm **Download JSON** để tải file về.
+3. **Google Auth Platform**:
+   - **Branding:** điền tên app, email hỗ trợ, link homepage và privacy policy. Repo có sẵn 2 trang mẫu [`index.html`](index.html) và [`privacy.html`](privacy.html) ở thư mục gốc để đăng lên GitHub Pages.
+   - **Audience:** chọn **External**, rồi bấm **Publish app** để chuyển sang *In production*. Nếu để *Testing* thì token hết hạn sau 7 ngày. App chưa được Google xác minh vẫn dùng được (tối đa 100 người): lúc cấp quyền sẽ có cảnh báo, bấm *Advanced → Go to BK-DeadlinePlanner (unsafe)*.
+4. **Clients → + Create client** (giao diện cũ: *Credentials → Create credentials → OAuth client ID*), loại **Desktop app** → **Create** → **Download JSON**.
 5. Copy file đó vào WSL:
    ```bash
-   cp /mnt/c/Users/<tên-bạn>/Downloads/client_secret_*.json ~/.config/bk-morning/google_client_secret.json
-   chmod 600 ~/.config/bk-morning/google_client_secret.json
+   mkdir -p ~/.config/bk-deadline-planner
+   cp /mnt/c/Users/<tên-bạn>/Downloads/client_secret_*.json ~/.config/bk-deadline-planner/google_client_secret.json
+   chmod 600 ~/.config/bk-deadline-planner/google_client_secret.json
    ```
 6. Cấp quyền cho từng hộp thư:
-   - **UI:** tab *Tài khoản → Hộp thư*: sửa tên và email, bấm **Lưu**, rồi bấm **Cấp quyền** ở từng dòng. Trình duyệt sẽ mở trang của Google, bạn đăng nhập **đúng tài khoản** đó.
-   - **CLI:** sửa `mail.accounts` trong `config.yaml`, rồi chạy `./bk auth-gmail "Mail trường"` và `./bk auth-gmail "Gmail cá nhân"`.
+   - **UI:** tab *Tài khoản → Hộp thư*: sửa tên và email, bấm **Lưu**, rồi **Cấp quyền** ở từng dòng và đăng nhập **đúng tài khoản** đó.
+   - **CLI:** sửa `mail.accounts` trong `config.yaml`, rồi `./bk auth-gmail "Mail trường"` và `./bk auth-gmail "Gmail cá nhân"`.
 
-**Nếu mail trường báo "app bị chặn bởi quản trị viên":** nghĩa là Google Workspace của trường không cho ứng dụng bên ngoài truy cập. Có hai cách:
-- Dễ nhất: trong mail trường, vào *Settings → Forwarding*, tự động forward sang Gmail cá nhân, rồi xoá hộp thư "Mail trường" khỏi danh sách.
-- Hoặc dùng IMAP với *App password* (mail trường phải bật xác minh 2 bước): xem phần `type: imap` trong `config.example.yaml`.
+> [!NOTE]
+> **Mail trường báo "app bị chặn bởi quản trị viên"?** Google Workspace của trường không cho ứng dụng bên ngoài truy cập. Có hai cách:
+> - Dễ nhất: trong mail trường vào *Settings → Forwarding*, tự động forward sang Gmail cá nhân, rồi xoá hộp thư "Mail trường" khỏi danh sách.
+> - Hoặc dùng IMAP với *App password* (cần bật xác minh 2 bước): xem `type: imap` trong [`config.example.yaml`](config.example.yaml).
 
-### Bước 5: Kiểm tra thông báo
-- **UI:** *Tài khoản → Gửi thông báo thử*, rồi bấm **Cập nhật ngay**.
+### 5. Kiểm tra thông báo
+
+- **UI:** *Tài khoản → Gửi thông báo thử*, rồi **Cập nhật ngay**.
 - **CLI:** `./bk test-notify`, rồi `./bk run --open`.
 
-### Bước 6: Tự chạy 9h / 15h / 21h
-- **UI:** tab *Lịch chạy & log*, bấm **Đăng ký 9h · 15h · 21h**. Gỡ bằng nút **Gỡ lịch**.
+### 6. Tự chạy 9h · 15h · 21h
+
+- **UI:** tab *Lịch chạy & log* → **Đăng ký 9h · 15h · 21h**. Gỡ bằng **Gỡ lịch**.
 - **CLI:** `./scripts/install_task.sh` (gỡ: `./scripts/install_task.sh --uninstall`).
 
-Task được đăng ký trong Windows Task Scheduler với tên `bk-morning`. Nếu máy tắt đúng giờ hẹn, task sẽ chạy bù ngay khi bạn đăng nhập Windows. Muốn đổi giờ thì sửa `$Times` trong `scripts/install_task.ps1` rồi đăng ký lại.
+Task tên `BK-DeadlinePlanner` trong Windows Task Scheduler. Nếu máy tắt đúng giờ hẹn, task chạy bù ngay khi bạn đăng nhập Windows. Muốn đổi giờ, sửa `$Times` trong `scripts/install_task.ps1` rồi đăng ký lại.
 
----
+## Sử dụng
 
-## Các lệnh CLI
+### Bảng điều khiển (`./bk ui`)
+
+| Khu vực | Chức năng |
+|---|---|
+| Thanh trên cùng | **Cập nhật ngay** và thời gian lần chạy cuối |
+| **Dashboard** | Xem report. Bấm thẻ để mở bài trên LMS, bấm **✎ Đổi** để đổi người nộp hoặc bỏ qua riêng bài đó |
+| **Môn học** | Chọn *Tự nộp / Nhóm / Bỏ qua* cho từng môn và tên người nộp. "N bài ▾" để chỉnh từng bài |
+| **Tài khoản** | Tài khoản HCMUT, *Kiểm tra đăng nhập* / *Đăng nhập thủ công*, danh sách hộp thư và *Cấp quyền* Gmail, *Gửi thông báo thử* |
+| **Lịch chạy & log** | Đăng ký hoặc gỡ lịch, lần chạy kế tiếp, kết quả, log |
+
+### CLI
 
 | Lệnh | Việc |
 |---|---|
 | `./bk ui [--port 8765] [--no-open]` | Mở bảng điều khiển |
-| `./bk run [--open\|--no-open] [--no-notify]` | Lấy dữ liệu, render `output/dashboard.html`, hiện toast |
-| `./bk setup` | Phân loại môn và bài (hỏi đáp trong terminal) |
-| `./bk courses` | Kiểm tra đăng nhập, in danh sách môn và deadline kèm trạng thái chưa nộp / ĐÃ NỘP / sự kiện |
+| `./bk run [--open\|--no-open] [--no-notify]` | Lấy dữ liệu, render `output/dashboard.html`, hiện thông báo |
+| `./bk setup` | Phân loại môn và bài (hỏi đáp) |
+| `./bk courses` | Kiểm tra đăng nhập, in môn và deadline kèm trạng thái chưa nộp / ĐÃ NỘP / sự kiện |
 | `./bk auth-gmail "<tên>"` | Cấp quyền Gmail cho một hộp thư |
-| `./bk login` | Đăng nhập LMS bằng tay (khi SSO có captcha hoặc OTP) |
-| `./bk test-notify` | Gửi toast thử |
+| `./bk login` | Đăng nhập LMS bằng tay (SSO có captcha/OTP) |
+| `./bk test-notify` | Gửi thông báo thử |
 | `./bk demo` | Dashboard với dữ liệu giả |
 
-## Cấu hình (`config.yaml`)
+## Cấu hình
 
-Chỉ cần ghi những khoá muốn đổi. Giá trị mặc định nằm trong `bk_morning/config.py`, giải thích từng khoá có trong `config.example.yaml`.
+`config.yaml` chỉ cần chứa những khoá muốn đổi. Giá trị mặc định nằm trong [`bk_deadline_planner/config.py`](bk_deadline_planner/config.py), giải thích từng khoá trong [`config.example.yaml`](config.example.yaml).
 
 | Khoá | Mặc định | Ý nghĩa |
 |---|---|---|
-| `lms.lookback_days` | 7 | Vẫn hiện bài đã quá hạn tối đa bao nhiêu ngày |
-| `lms.lookahead_days` | 60 | Lấy deadline trong bao nhiêu ngày tới |
-| `mail.lookback_days` | 3 | Xem mail trong bao nhiêu ngày gần đây |
+| `lms.lookback_days` | `7` | Vẫn hiện bài đã quá hạn tối đa bao nhiêu ngày |
+| `lms.lookahead_days` | `60` | Lấy deadline trong bao nhiêu ngày tới |
+| `mail.lookback_days` | `3` | Xem mail trong bao nhiêu ngày gần đây |
 | `mail.extra_teachers` | `[]` | Email hoặc họ tên giảng viên mà tool không tự nhận ra |
 | `mail.show_other_domain_mail` | `true` | Hiện thêm mail khác từ `hcmut.edu.vn` (phòng ban, bạn học) trong mục thu gọn |
 | `output.open_browser` | `first_of_day` | `always` / `first_of_day` / `never` |
 | `output.toast` | `true` | Bật hoặc tắt thông báo Windows |
-| `priority.remind_group_hours` | 48 | Hiện "nhắc nhóm" khi bài nhóm còn dưới N giờ |
+| `output.ui_window` | `app` | `app` = bảng điều khiển mở trong cửa sổ riêng, `browser` = mở thành tab |
+| `priority.remind_group_hours` | `48` | Hiện "nhắc nhóm" khi bài nhóm còn dưới N giờ |
 
-## File và dữ liệu nằm ở đâu
+## Dữ liệu và bảo mật
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `.env` | Tài khoản HCMUT (chmod 600, không commit lên git) |
-| `config.yaml` | Cấu hình và phân loại môn |
+| `.env` | Tài khoản HCMUT (chmod 600, đã có trong `.gitignore`) |
+| `config.yaml` | Cấu hình và phân loại môn (đã có trong `.gitignore`) |
 | `output/dashboard.html` | Dashboard mới nhất |
-| `logs/bk-morning.log` | Log chi tiết |
+| `logs/bk-deadline-planner.log` | Log chi tiết |
 | `logs/cron.out` | Output khi chạy qua Task Scheduler |
-| `~/.config/bk-morning/` | Phiên đăng nhập LMS, token Gmail, OAuth client, `state.json`, ảnh debug (chmod 700) |
+| `~/.config/bk-deadline-planner/` | Phiên đăng nhập LMS, token Gmail, OAuth client, `state.json` (gồm cả bản lưu mail lần chạy gần nhất), ảnh debug. Thư mục chmod 700. Đổi vị trí bằng biến `BK_PLANNER_HOME` |
 
-Bảng điều khiển chỉ nghe ở `127.0.0.1`, nên máy khác trong mạng không truy cập được. Mọi thao tác thay đổi đều bắt buộc gửi kèm một header riêng, nên trang web lạ không gửi lệnh vào được.
+- Bảng điều khiển chỉ nghe ở `127.0.0.1`, máy khác trong mạng không truy cập được.
+- Mọi thao tác thay đổi đều bắt buộc gửi kèm một header riêng, nên trang web lạ không gửi lệnh vào được.
+- **Đừng commit** `.env`, `config.yaml` hay file `client_secret_*.json`.
 
 ## Xử lý sự cố
-- **Đăng nhập LMS lỗi:** xem output trong khung góc phải hoặc `logs/bk-morning.log`. Ảnh chụp màn hình và HTML của trang SSO được lưu ở `~/.config/bk-morning/debug/`. Nếu vừa đổi mật khẩu, lưu mật khẩu mới ở tab *Tài khoản* (phiên cũ sẽ tự bị xoá).
-- **LMS tạm thời lỗi:** dashboard vẫn hiện dữ liệu của lần lấy thành công gần nhất, kèm cảnh báo màu vàng.
-- **Môn của học kỳ trước vẫn hiện** (do LMS không đặt ngày kết thúc cho môn): chọn *Bỏ qua* cho môn đó.
-- **Không nhận ra mail giảng viên** (ví dụ giảng viên ẩn email trên LMS): thêm email hoặc họ tên vào `mail.extra_teachers`.
-- **Token Gmail hết hạn:** bấm lại **Cấp quyền**. Nếu lỗi này lặp lại mỗi tuần, nghĩa là app OAuth vẫn đang ở chế độ *Testing* (xem bước 4.3).
-- **Không thấy toast:** kiểm tra *Windows Settings → System → Notifications* xem thông báo của Windows PowerShell có đang bật không.
-- **Task không chạy:** tab *Lịch chạy & log* hiện mã kết quả của lần chạy trước. Xem thêm `logs/cron.out`.
+
+<details>
+<summary><b>Đăng nhập LMS lỗi</b></summary>
+
+Xem output ở khung góc phải hoặc `logs/bk-deadline-planner.log`. Ảnh chụp màn hình và HTML của trang SSO được lưu ở `~/.config/bk-deadline-planner/debug/`. Nếu vừa đổi mật khẩu, lưu mật khẩu mới ở tab *Tài khoản* (phiên cũ sẽ tự bị xoá).
+</details>
+
+<details>
+<summary><b>LMS tạm thời lỗi</b></summary>
+
+Dashboard vẫn hiện dữ liệu của lần lấy thành công gần nhất, kèm cảnh báo màu vàng.
+</details>
+
+<details>
+<summary><b>Môn học kỳ trước vẫn hiện</b></summary>
+
+Do LMS không đặt ngày kết thúc cho môn. Chọn *Bỏ qua* cho môn đó ở tab *Môn học*.
+</details>
+
+<details>
+<summary><b>Không nhận ra mail giảng viên</b></summary>
+
+Ví dụ giảng viên ẩn email trên LMS. Thêm email hoặc họ tên vào `mail.extra_teachers`.
+</details>
+
+<details>
+<summary><b>Token Gmail hết hạn mỗi tuần</b></summary>
+
+App OAuth vẫn đang ở chế độ *Testing*. Vào Google Auth Platform → *Audience* → **Publish app** (xem [bước 4](#4-gmail-mail-trường-và-gmail-cá-nhân)), rồi bấm lại **Cấp quyền**.
+</details>
+
+<details>
+<summary><b>Bấm "Lưu" trên dashboard báo bảng điều khiển đang chạy bản cũ</b></summary>
+
+Sau khi cập nhật code, tắt `./bk ui` (Ctrl+C) rồi chạy lại.
+</details>
+
+<details>
+<summary><b>Không thấy thông báo / task không chạy</b></summary>
+
+- Kiểm tra *Windows Settings → System → Notifications* xem thông báo của Windows PowerShell có đang bật không.
+- Tab *Lịch chạy & log* hiện mã kết quả của lần chạy trước. Xem thêm `logs/cron.out`.
+</details>
 
 ## Cách hoạt động
-- **LMS:** Playwright (Chromium headless) đăng nhập qua `sso.hcmut.edu.vn` (CAS), sau đó gọi các API AJAX mà chính Dashboard Moodle đang dùng:
-  - `core_course_get_enrolled_courses_by_timeline_classification` (classification `inprogress`) để lấy các môn đang học. Sự kiện của môn khác bị bỏ qua.
-  - `core_calendar_get_calendar_monthly_view` để lấy **mọi sự kiện trên Lịch**, giống những gì bạn thấy ở khung Calendar trên Dashboard, từ 7 ngày trước đến 60 ngày tới.
-  - `core_calendar_get_action_events_by_timesort` (dữ liệu của khung Timeline) để biết bài nào **còn phải làm**. Một bài nộp có trên Lịch mà không còn trong Timeline nghĩa là đã được nộp, nên tool chuyển nó sang mục "✅ Đã nộp". Với bài nhóm, nếu bạn cùng nhóm đã nộp thì tool cũng không nhắc nữa.
-  - Sự kiện có hoạt động gắn kèm (assignment, quiz…, đến hạn hoặc đóng) được tính là **deadline**. Còn lại (thông báo, giờ mở quiz, sự kiện cá nhân hoặc của môn) được tính là **📌 Sự kiện**: vẫn hiện trên dashboard nhưng có mức ưu tiên thấp hơn và không bị tính là việc phải làm.
-  - Nếu API Lịch lỗi, tool chỉ dùng Timeline và hiện cảnh báo trên dashboard.
-  
-  Danh sách giảng viên lấy từ trang Participants của từng môn và được cache 7 ngày.
-- **Mail:** Gmail API (`gmail.readonly`) lấy mail `from:hcmut.edu.vn` trong N ngày gần đây. Mail được tính là của giảng viên nếu khớp email hoặc họ tên với danh sách lấy từ LMS. Khi so họ tên, tool bỏ dấu, không quan tâm thứ tự và bỏ học hàm như TS., ThS.
-- **Điểm ưu tiên:** `100·e^(−giờ_còn_lại/48)`. Bài quá hạn được 120 điểm, quiz ×1.15, bài nhóm ×0.5. Trong mỗi cột, việc của bạn luôn xếp trên bài nhóm.
-- **Lịch chạy:** Windows Task Scheduler gọi `powershell -WindowStyle Hidden`, rồi `wsl.exe`, rồi `run.sh`, rồi `./bk run`.
+
+```
+Task Scheduler ──► powershell (ẩn) ──► wsl.exe ──► run.sh ──► ./bk run
+                                                              │
+            ┌─────────────────────────────────────────────────┤
+            ▼                                                 ▼
+  LMS (Playwright + Moodle AJAX)                   Gmail API / IMAP (read-only)
+            │                                                 │
+            └──────► chấm điểm ưu tiên ──► dashboard.html ◄───┘ ──► thông báo Windows
+```
+
+- **LMS:** Playwright (Chromium headless) đăng nhập qua `sso.hcmut.edu.vn` (CAS), rồi gọi các API AJAX mà chính Dashboard Moodle đang dùng:
+  - `core_course_get_enrolled_courses_by_timeline_classification` (`inprogress`): các môn đang học.
+  - `core_calendar_get_calendar_monthly_view`: mọi sự kiện trên Lịch, từ 7 ngày trước đến 60 ngày tới.
+  - `core_calendar_get_action_events_by_timesort` (khung Timeline): bài nào **còn phải làm**. Bài có trên Lịch mà không còn trong Timeline nghĩa là đã nộp, kể cả khi bạn cùng nhóm nộp.
+  - Sự kiện gắn với hoạt động (assignment, quiz…) là **deadline**. Còn lại (thông báo, giờ mở quiz, sự kiện cá nhân) là **📌 Sự kiện**: vẫn hiện nhưng ưu tiên thấp hơn.
+  - Danh sách giảng viên lấy từ trang *Participants* của từng môn, cache 7 ngày.
+- **Mail:** lấy mail `from:hcmut.edu.vn` trong N ngày gần đây. Mail được tính là của giảng viên nếu khớp email hoặc họ tên với danh sách từ LMS. Khi so họ tên, tool bỏ dấu, bỏ thứ tự và bỏ học hàm (TS., ThS.…).
+- **Điểm ưu tiên:** `100·e^(−giờ_còn_lại/48)`. Bài quá hạn 120 điểm, quiz ×1.15, bài nhóm ×0.5, sự kiện ×0.4. Trong mỗi cột, việc của bạn luôn xếp trên bài nhóm.
 
 ## Cấu trúc project
+
 ```
-bk_morning/
-  cli.py        # các lệnh ./bk
-  ui.py         # bảng điều khiển (server HTTP, chỉ dùng thư viện chuẩn)
-  lms.py        # đăng nhập SSO + Moodle AJAX
-  mail.py       # Gmail API / IMAP + nhận diện giảng viên
-  priority.py   # chấm điểm, phân cột, tách bài đã nộp / sự kiện
-  render.py     # render dashboard
-  notify.py     # mở trình duyệt Windows, toast
-  config.py, state.py
-  templates/dashboard.html.j2, templates/ui.html
-scripts/        # install_task.sh/.ps1 (lịch chạy), install_shortcut.sh (icon Desktop)
-run.sh          # entry point cho Task Scheduler
-bk              # wrapper: ./bk <lệnh>
+bk_deadline_planner/
+├── cli.py          # các lệnh ./bk
+├── ui.py           # bảng điều khiển (HTTP server, chỉ dùng thư viện chuẩn)
+├── lms.py          # đăng nhập SSO + Moodle AJAX
+├── mail.py         # Gmail API / IMAP + nhận diện giảng viên
+├── priority.py     # chấm điểm, phân cột, tách bài đã nộp / sự kiện
+├── render.py       # render dashboard
+├── notify.py       # mở trình duyệt Windows, thông báo
+├── config.py, state.py
+└── templates/      # dashboard.html.j2, ui.html
+assets/             # logo, favicon, icon Desktop
+index.html, privacy.html  # homepage + privacy policy (GitHub Pages) cho màn hình OAuth của Google
+scripts/            # install_task.sh/.ps1 (lịch chạy), install_shortcut.sh (icon Desktop)
+run.sh              # entry point cho Task Scheduler
+bk                  # wrapper: ./bk <lệnh>
 ```
+
+## Đóng góp
+
+Mọi đóng góp đều được hoan nghênh: báo lỗi, đề xuất tính năng hay pull request.
+
+1. Fork repo và tạo branch mới: `git checkout -b feature/ten-tinh-nang`
+2. Kiểm tra nhanh bằng `./bk demo` (không cần tài khoản) và `./bk run --no-open` (nếu có tài khoản).
+3. Commit, push và mở Pull Request, mô tả ngắn thay đổi kèm ảnh chụp nếu đổi giao diện.
+
+Khi báo lỗi, hãy gửi kèm đoạn log liên quan trong `logs/bk-deadline-planner.log`, và **xoá thông tin cá nhân** (MSSV, email, tên môn…) trước khi gửi.
+
+## Lưu ý
+
+BK-DeadlinePlanner là dự án cá nhân của sinh viên, **không phải sản phẩm chính thức** của Trường Đại học Bách khoa – ĐHQG-HCM. Tool chỉ đọc dữ liệu của chính tài khoản bạn, với tần suất thấp (3 lần/ngày). Hãy dùng có trách nhiệm.
