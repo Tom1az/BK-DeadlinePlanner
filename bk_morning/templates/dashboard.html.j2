@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BK Morning · {{ generated_label }}</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --surface: #ffffff; --ink: #0b0b0b; --ink-2: #555; --ink-3: #8a8a8a;
+    --hair: #e7e7e7; --base: #c2c2c2; --ring: rgba(11,11,11,0.10);
+    --critical: #dc3c3d; --serious: #f18a59; --warning: #fbb315; --good: #0aac23;
+    --accent: #2a62d9; --group: #7a5af5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111; --surface: #191919; --ink: #f2f2f2; --ink-2: #b5b5b5; --ink-3: #7d7d7d;
+      --hair: #303030; --base: #474747; --ring: rgba(255,255,255,0.10);
+      --accent: #7ea6ff; --group: #a995ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  a { color: inherit; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 18px; }
+  header h1 { font-size: 22px; margin: 0; }
+  header .meta { color: var(--ink-3); font-size: 13px; }
+  .alerts > div { border: 1px solid var(--critical); border-left-width: 4px; background: var(--surface);
+                  padding: 8px 12px; border-radius: 6px; margin-bottom: 8px; font-size: 13px; }
+  .alerts .stale { border-color: var(--warning); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 12px 14px; }
+  .tile .n { font-size: 30px; font-weight: 650; line-height: 1.1; }
+  .tile .l { color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+
+  .panel { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
+  .panel h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+  .panel h2 .count { color: var(--ink-3); font-weight: 400; }
+
+  /* timeline */
+  #timeline { position: relative; }
+  #timeline svg { width: 100%; height: 150px; display: block; overflow: visible; }
+  #timeline .tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
+                   border: 1px solid var(--ring); box-shadow: 0 4px 16px rgba(0,0,0,.15); border-radius: 8px;
+                   padding: 8px 10px; font-size: 12px; max-width: 320px; display: none; z-index: 5; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+                         margin-right: 5px; vertical-align: -1px; background: var(--c); }
+
+  .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filters button { border: 1px solid var(--ring); background: var(--surface); color: var(--ink-2);
+                    padding: 5px 12px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px; }
+  .filters button.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 1000px) { .board { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 600px) { .board { grid-template-columns: 1fr; } }
+  .col { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 10px; border-top: 4px solid var(--c); min-height: 80px; }
+  .col h3 { font-size: 13px; margin: 2px 4px 10px; display: flex; gap: 6px; align-items: center; }
+  .col h3 .count { color: var(--ink-3); font-weight: 400; margin-left: auto; }
+  .card { display: block; text-decoration: none; border: 1px solid var(--hair); border-radius: 8px; padding: 9px 10px;
+          margin-bottom: 8px; background: var(--surface); transition: border-color .15s; }
+  .card:hover { border-color: var(--ink-3); }
+  .card .course { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ink-2); text-transform: uppercase; }
+  .card .title { font-weight: 600; margin: 2px 0 6px; }
+  .card .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); }
+  .card .due { font-variant-numeric: tabular-nums; }
+  .card .left { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .card.overdue .left { color: var(--critical); }
+  .card.group { opacity: .82; border-style: dashed; }
+  .badge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px;
+           font-size: 11px; border: 1px solid var(--ring); white-space: nowrap; }
+  .badge.self { color: var(--accent); border-color: currentColor; }
+  .badge.group { color: var(--group); border-color: currentColor; }
+  .badge.unc { color: var(--ink-3); border-style: dashed; }
+  .badge.event { color: var(--ink-2); }
+  .card.event { background: transparent; }
+  .badge.quiz { color: var(--ink-2); }
+  .empty { color: var(--ink-3); font-size: 12px; padding: 6px 4px; }
+
+  .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+  .mail { display: block; text-decoration: none; padding: 9px 0; border-top: 1px solid var(--hair); }
+  .mail:first-of-type { border-top: 0; }
+  .mail .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .mail .who { font-weight: 600; }
+  .mail .when { margin-left: auto; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+  .mail .subj { margin: 1px 0; }
+  .mail.unread .subj { font-weight: 650; }
+  .mail .snip { color: var(--ink-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .remind li, .done li { margin: 6px 0; }
+  .remind ul, .done ul { margin: 0; padding-left: 18px; }
+  details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; margin-top: 8px; }
+  .muted { color: var(--ink-3); }
+  footer { color: var(--ink-3); font-size: 12px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>☀️ Việc cần làm · {{ today_label }}</h1>
+    <span class="meta">Cập nhật lúc {{ generated_label }}{% if lms_fetched_label %} · LMS lấy lúc {{ lms_fetched_label }}{% endif %}</span>
+  </header>
+
+  {% if errors or stale %}
+  <div class="alerts">
+    {% if stale %}<div class="stale">⚠️ Không lấy được dữ liệu LMS mới, đang hiển thị bản lưu lúc {{ lms_fetched_label }}.</div>{% endif %}
+    {% for e in errors %}<div>❌ {{ e }}</div>{% endfor %}
+  </div>
+  {% endif %}
+
+  <section class="tiles">
+    <div class="tile"><div class="n">{{ stats.urgent }}</div><div class="l">🔴 Hạn trong 24h / quá hạn</div></div>
+    <div class="tile"><div class="n">{{ stats.soon }}</div><div class="l">🟠 Hạn trong 3 ngày</div></div>
+    <div class="tile"><div class="n">{{ stats.mine }}</div><div class="l">👤 Việc tôi tự nộp (còn lại)</div></div>
+    <div class="tile"><div class="n">{{ stats.remind }}</div><div class="l">🔔 Cần nhắc nhóm</div></div>
+    <div class="tile"><div class="n">{{ stats.teacher_mail }}</div><div class="l">✉️ Mail giảng viên ({{ mail_days }} ngày)</div></div>
+  </section>
+
+  <section class="panel">
+    <h2>Deadline theo ngày · 14 ngày tới</h2>
+    <div id="timeline"><svg aria-label="Số deadline theo ngày trong 14 ngày tới" role="img"></svg><div class="tip"></div></div>
+    <div class="legend">
+      <span style="--c:var(--critical)">Hôm nay / quá hạn</span>
+      <span style="--c:var(--serious)">Trong 3 ngày</span>
+      <span style="--c:var(--warning)">Trong tuần</span>
+      <span style="--c:var(--good)">Hơn 7 ngày</span>
+    </div>
+  </section>
+
+  <div class="filters" role="group" aria-label="Lọc">
+    <button class="on" data-f="all">Tất cả</button>
+    <button data-f="self">👤 Tôi tự nộp</button>
+    <button data-f="group">👥 Nhóm nộp</button>
+    <button data-f="unclassified">❔ Chưa phân loại</button>
+    <button data-f="event">📌 Sự kiện</button>
+  </div>
+
+  <section class="board">
+    {% for key, label, icon, color in columns %}
+    <div class="col" style="--c:var(--{{ color }})">
+      <h3>{{ icon }} {{ label }} <span class="count" data-count="{{ key }}">{{ buckets[key]|length }}</span></h3>
+      {% for it in buckets[key] %}
+      <a class="card {{ it.mode }}{% if it.overdue %} overdue{% endif %}" href="{{ it.url }}" target="_blank" rel="noopener"
+         data-mode="{{ it.mode }}" data-bucket="{{ key }}">
+        <div class="course">{{ it.course_short }}</div>
+        <div class="title">{{ it.title }}</div>
+        <div class="row">
+          <span class="left" data-due="{{ it.due }}"></span>
+          <span class="due">· {{ it.due_label }}</span>
+        </div>
+        <div class="row" style="margin-top:6px">
+          {% if it.mode == 'self' %}<span class="badge self">👤 Tự nộp</span>
+          {% elif it.mode == 'group' %}<span class="badge group">👥 {{ it.submitter }} nộp</span>
+          {% elif it.mode == 'event' %}<span class="badge event">📌 Sự kiện</span>
+          {% else %}<span class="badge unc">❔ Chưa phân loại</span>{% endif %}
+          {% if 'quiz' in it.tags %}<span class="badge quiz">📝 Quiz</span>{% endif %}
+          {% if it.remind %}<span class="badge group">🔔 Nhắc {{ it.submitter }}</span>{% endif %}
+        </div>
+      </a>
+      {% else %}
+      <div class="empty">Không có gì 🎉</div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </section>
+
+  <div class="two" style="margin-top:18px">
+    <section class="panel">
+      <h2>✉️ Mail từ giảng viên <span class="count">{{ teacher_mails|length }}</span></h2>
+      {% for m in teacher_mails %}
+      <a class="mail{% if m.unread %} unread{% endif %}" href="{{ m.url }}" target="_blank" rel="noopener">
+        <div class="top">
+          <span class="who">{{ m.teacher }}</span>
+          {% if m.teacher_courses %}<span class="badge">{{ m.teacher_courses|join(', ') }}</span>{% endif %}
+          <span class="badge">{{ m.account }}</span>
+          <span class="when">{{ m.when }}</span>
+        </div>
+        <div class="subj">{% if m.unread %}● {% endif %}{{ m.subject }}</div>
+        {% if m.snippet %}<div class="snip">{{ m.snippet }}</div>{% endif %}
+      </a>
+      {% else %}
+      <div class="empty">Không có mail mới từ giảng viên trong {{ mail_days }} ngày qua.</div>
+      {% endfor %}
+      {% if other_mails %}
+      <details>
+        <summary>Mail khác từ {{ mail_domain }} ({{ other_mails|length }}): phòng ban, bạn học…</summary>
+        {% for m in other_mails %}
+        <a class="mail{% if m.unread %} unread{% endif %}" href="{{ m.url }}" target="_blank" rel="noopener">
+          <div class="top"><span class="who">{{ m.from_name or m.from_email }}</span>
+            <span class="muted" style="font-size:12px">{{ m.from_email }}</span>
+            <span class="badge">{{ m.account }}</span><span class="when">{{ m.when }}</span></div>
+          <div class="subj">{{ m.subject }}</div>
+        </a>
+        {% endfor %}
+      </details>
+      {% endif %}
+    </section>
+
+    <div>
+      <section class="panel remind">
+        <h2>🔔 Cần nhắc nhóm <span class="count">{{ reminders|length }}</span></h2>
+        {% if reminders %}<ul>
+          {% for it in reminders %}
+          <li><b>Nhắc {{ it.submitter }}</b> nộp <a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title }}</a>
+            <span class="muted">({{ it.course_short }}) · <span data-due="{{ it.due }}"></span></span></li>
+          {% endfor %}
+        </ul>{% else %}<div class="empty">Không có bài nhóm nào sắp đến hạn.</div>{% endif %}
+      </section>
+      <section class="panel done">
+        <h2>✅ Đã nộp <span class="count">{{ done|length }}</span></h2>
+        {% if done %}<ul>
+          {% for d in done %}<li><a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.title }}</a>
+            <span class="muted">({{ d.course_short }}) · hạn {{ d.due_label }}{% if d.mode == 'group' %} · {{ d.submitter }} đã nộp{% endif %}</span></li>{% endfor %}
+        </ul>
+        <div class="muted" style="font-size:12px;margin-top:6px">Có trên Lịch LMS nhưng không còn ở mục cần làm: đã được nộp (bởi bạn hoặc nhóm).</div>
+        {% else %}<div class="empty">Chưa có bài nào sắp tới đã nộp.</div>{% endif %}
+      </section>
+      {% if unclassified_courses %}
+      <section class="panel">
+        <h2>❔ Môn chưa phân loại</h2>
+        <div class="muted" style="font-size:13px">{{ unclassified_courses|join(', ') }}<br>Vào tab <b>Môn học</b> trong bảng điều khiển (<code>./bk ui</code>) để chọn tự nộp hoặc nộp nhóm.</div>
+      </section>
+      {% endif %}
+    </div>
+  </div>
+
+  <footer>bk-morning · dữ liệu chỉ lưu trên máy bạn</footer>
+</div>
+
+<script>
+const ITEMS = {{ items_json|safe }};
+const NOW_AT_RENDER = {{ now }};
+
+// ---- live countdowns
+function leftLabel(due) {
+  const s = due - Date.now() / 1000;
+  const a = Math.abs(s), d = Math.floor(a / 86400), h = Math.floor(a % 86400 / 3600), m = Math.floor(a % 3600 / 60);
+  const t = d > 0 ? `${d} ngày ${h} giờ` : h > 0 ? `${h} giờ ${m} phút` : `${m} phút`;
+  return s < 0 ? `Quá hạn ${t}` : `Còn ${t}`;
+}
+function tick() { document.querySelectorAll('[data-due]').forEach(el => el.textContent = leftLabel(+el.dataset.due)); }
+tick(); setInterval(tick, 30000);
+
+// ---- filters
+document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.filters button').forEach(x => x.classList.toggle('on', x === b));
+  const f = b.dataset.f;
+  document.querySelectorAll('.card').forEach(c => c.style.display = (f === 'all' || c.dataset.mode === f) ? '' : 'none');
+  document.querySelectorAll('[data-count]').forEach(el => {
+    el.textContent = [...document.querySelectorAll(`.card[data-bucket="${el.dataset.count}"]`)].filter(c => c.style.display !== 'none').length;
+  });
+}));
+
+// ---- 14-day timeline: one stacked column per day, segments by urgency bucket
+(function () {
+  const svg = document.querySelector('#timeline svg'), tip = document.querySelector('#timeline .tip');
+  const order = ['urgent', 'soon', 'week', 'later'];
+  const colorVar = {urgent: '--critical', soon: '--serious', week: '--warning', later: '--good'};
+  const css = getComputedStyle(document.documentElement);
+  const start = new Date(); start.setHours(0, 0, 0, 0);
+  const days = [...Array(14)].map((_, i) => ({date: new Date(start.getTime() + i * 86400e3), items: []}));
+  ITEMS.forEach(it => {
+    const idx = Math.floor((it.due * 1000 - start.getTime()) / 86400e3);
+    const i = it.overdue ? 0 : idx;              // overdue items pile onto today
+    if (i >= 0 && i < 14) days[i].items.push(it);
+  });
+  const W = svg.clientWidth || 900, H = 150, top = 14, bottom = 30, plotH = H - top - bottom;
+  const max = Math.max(1, ...days.map(d => d.items.length));
+  const colW = W / 14, barW = Math.min(36, colW * 0.6), unit = plotH / Math.max(max, 3);
+  const dow = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  let out = `<line x1="0" x2="${W}" y1="${top + plotH}" y2="${top + plotH}" stroke="${css.getPropertyValue('--base')}" />`;
+  days.forEach((d, i) => {
+    const cx = i * colW + colW / 2;
+    let y = top + plotH;
+    const segs = order.map(k => d.items.filter(it => it.bucket === k)).filter(a => a.length);
+    segs.forEach((seg, si) => {
+      const h = seg.length * unit, last = si === segs.length - 1;
+      y -= h;
+      const r = last ? 4 : 0;
+      const fill = css.getPropertyValue(colorVar[seg[0].bucket]);
+      // rounded top on the last (topmost) segment only; 2px surface gap between segments
+      out += `<path d="M${cx - barW / 2},${y + h} V${y + r} ${r ? `Q${cx - barW / 2},${y} ${cx - barW / 2 + r},${y}` : ''} H${cx + barW / 2 - r} ${r ? `Q${cx + barW / 2},${y} ${cx + barW / 2},${y + r}` : ''} V${y + h} Z"
+               fill="${fill}" stroke="${css.getPropertyValue('--surface')}" stroke-width="2"/>`;
+    });
+    if (d.items.length) out += `<text x="${cx}" y="${y - 4}" text-anchor="middle" font-size="11" fill="${css.getPropertyValue('--ink-2')}">${d.items.length}</text>`;
+    const label = i === 0 ? 'Hôm nay' : `${dow[d.date.getDay()]} ${d.date.getDate()}/${d.date.getMonth() + 1}`;
+    out += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11" fill="${css.getPropertyValue(i === 0 ? '--ink' : '--ink-3')}" ${i === 0 ? 'font-weight="600"' : ''}>${label}</text>`;
+    out += `<rect class="hit" data-i="${i}" x="${i * colW}" y="0" width="${colW}" height="${H}" fill="transparent"/>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = out;
+  const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  svg.querySelectorAll('.hit').forEach(r => {
+    r.addEventListener('mousemove', ev => {
+      const d = days[+r.dataset.i];
+      if (!d.items.length) { tip.style.display = 'none'; return; }
+      tip.innerHTML = `<b>${d.date.toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric'})}</b><br>` +
+        d.items.map(it => `${esc(it.course_short)} · ${esc(it.title)}${it.mode === 'group' ? ' 👥' : ''}`).join('<br>');
+      const box = svg.getBoundingClientRect();
+      tip.style.display = 'block';
+      tip.style.left = Math.min(ev.clientX - box.left + 12, box.width - 330) + 'px';
+      tip.style.top = (ev.clientY - box.top + 12) + 'px';
+    });
+    r.addEventListener('mouseleave', () => tip.style.display = 'none');
+  });
+})();
+</script>
+</body>
+</html>

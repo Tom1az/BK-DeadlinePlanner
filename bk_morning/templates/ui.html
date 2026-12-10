@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bk-morning</title>
+<style>
+  :root {
+    --bg: #f5f5f4; --panel: #fff; --ink: #1a1a1a; --ink-2: #5c5c5c; --ink-3: #8f8f8f;
+    --line: #e2e2e0; --line-2: #cfcfcc; --accent: #1a1a1a; --ok: #1f7a35; --bad: #b3261e; --warn: #8a5a00;
+    --hover: #f0f0ee;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --panel: #1b1b1b; --ink: #ededed; --ink-2: #b0b0b0; --ink-3: #7a7a7a;
+            --line: #2c2c2c; --line-2: #3d3d3d; --accent: #ededed; --ok: #5cc46f; --bad: #ff7b72; --warn: #e3b341;
+            --hover: #242424; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+         display: grid; grid-template-rows: auto 1fr; }
+  button, input, select { font: inherit; color: inherit; }
+
+  /* top bar */
+  .top { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel);
+         border-bottom: 1px solid var(--line); }
+  .top .brand { font-weight: 650; }
+  .top nav { display: flex; gap: 2px; }
+  .top nav button { border: 0; background: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--ink-2); }
+  .top nav button:hover { background: var(--hover); }
+  .top nav button.on { background: var(--hover); color: var(--ink); font-weight: 600; }
+  .top .right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .top .last { color: var(--ink-3); font-size: 12px; }
+
+  .btn { border: 1px solid var(--line-2); background: var(--panel); padding: 6px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--hover); }
+  .btn.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+  .btn.primary:hover { opacity: .88; }
+  .btn.danger { color: var(--bad); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.sm { padding: 3px 9px; font-size: 13px; }
+
+  main { overflow: auto; }
+  .page { display: none; padding: 20px; max-width: 1100px; margin: 0 auto; }
+  .page.on { display: block; }
+  #p-dash { max-width: none; padding: 0; height: 100%; }
+  #p-dash.on { display: flex; flex-direction: column; }
+  #p-dash iframe { flex: 1; border: 0; width: 100%; background: var(--bg); }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 16px; }
+  .card > header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .card > header h2 { font-size: 15px; margin: 0; }
+  .card > header .sub { color: var(--ink-3); font-size: 13px; }
+  .card > header .actions { margin-left: auto; display: flex; gap: 8px; }
+  .card .body { padding: 14px 16px; }
+  .card .foot { padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+  .hint { color: var(--ink-3); font-size: 13px; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
+
+  .field { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; max-width: 520px; }
+  .field label { color: var(--ink-2); }
+  input[type=text], input[type=password], input[type=email], select {
+    border: 1px solid var(--line-2); background: var(--panel); border-radius: 6px; padding: 5px 9px; width: 100%; }
+  input:disabled { opacity: .4; }
+  input:focus, select:focus { outline: 2px solid var(--ink-3); outline-offset: -1px; }
+
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--ink-2); white-space: nowrap; }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+  .pill.ok { color: var(--ok); border-color: currentColor; } .pill.ok::before { background: var(--ok); }
+  .pill.bad { color: var(--bad); border-color: currentColor; } .pill.bad::before { background: var(--bad); }
+  .pill.warn { color: var(--warn); border-color: currentColor; } .pill.warn::before { background: var(--warn); }
+
+  /* course table */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 600; color: var(--ink-2); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .cname b { display: block; } .cname span { color: var(--ink-3); font-size: 12px; }
+  .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: var(--panel); padding: 4px 10px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
+  .seg button + button { border-left: 1px solid var(--line-2); }
+  .seg button.on { background: var(--accent); color: var(--panel); }
+  tr.sub td { background: var(--bg); padding: 6px 10px 6px 34px; font-size: 13px; }
+  tr.sub select { width: auto; }
+  .link { background: none; border: 0; color: var(--ink-2); cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px; }
+  .dirty { color: var(--warn); font-size: 13px; }
+
+  .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; }
+  .kv div:nth-child(odd) { color: var(--ink-2); }
+  pre.log { margin: 0; max-height: 360px; overflow: auto; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap;
+            background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+
+  /* job drawer */
+  #job { position: fixed; right: 16px; bottom: 16px; width: 460px; max-width: calc(100vw - 32px); background: var(--panel);
+         border: 1px solid var(--line-2); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.14); display: none; z-index: 10; }
+  #job header { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  #job header b { font-size: 13px; }
+  #job header .x { margin-left: auto; }
+  #job pre.log { border: 0; border-radius: 0 0 8px 8px; max-height: 240px; }
+  #toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: var(--accent); color: var(--panel);
+           padding: 7px 14px; border-radius: 6px; font-size: 13px; display: none; z-index: 20; }
+  .empty { color: var(--ink-3); padding: 18px 16px; }
+</style>
+</head>
+<body>
+<div class="top">
+  <span class="brand">☀️ bk-morning</span>
+  <nav>
+    <button data-p="dash" class="on">Dashboard</button>
+    <button data-p="courses">Môn học</button>
+    <button data-p="accounts">Tài khoản</button>
+    <button data-p="schedule">Lịch chạy &amp; log</button>
+  </nav>
+  <div class="right">
+    <span class="last" id="lastRun"></span>
+    <button class="btn primary" id="runBtn">Cập nhật ngay</button>
+  </div>
+</div>
+
+<main>
+  <!-- DASHBOARD -->
+  <section class="page on" id="p-dash"><iframe id="dashFrame" src="/dashboard" title="Dashboard"></iframe></section>
+
+  <!-- COURSES -->
+  <section class="page" id="p-courses">
+    <div class="card">
+      <header>
+        <h2>Phân loại môn học</h2><span class="sub" id="coursesSub"></span>
+        <div class="actions"><button class="btn sm" data-act="run">Tải lại từ LMS</button></div>
+      </header>
+      <div id="coursesBody"></div>
+      <div class="foot">
+        <button class="btn primary" id="saveCourses">Lưu</button>
+        <span class="dirty" id="coursesDirty" hidden>Có thay đổi chưa lưu</span>
+        <span class="hint" style="margin-left:auto">Lưu xong bấm <b>Cập nhật ngay</b> để dashboard áp dụng.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ACCOUNTS -->
+  <section class="page" id="p-accounts">
+    <div class="card">
+      <header><h2>Tài khoản HCMUT (LMS)</h2><span id="hcmutPill"></span></header>
+      <div class="body">
+        <div class="field"><label for="u">Tên đăng nhập</label><input type="text" id="u" autocomplete="off"></div>
+        <div class="field"><label for="pw">Mật khẩu</label><input type="password" id="pw" autocomplete="new-password"></div>
+        <div class="hint">Lưu trong file <code>.env</code> trên máy (chmod 600). Ô mật khẩu để trống thì giữ mật khẩu cũ.</div>
+      </div>
+      <div class="foot">
+        <button class="btn primary" id="saveCred">Lưu</button>
+        <button class="btn" data-act="check-lms">Kiểm tra đăng nhập</button>
+        <button class="btn" data-act="login-manual" title="Dùng khi SSO có captcha / OTP">Đăng nhập thủ công…</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><h2>Hộp thư</h2><span id="secretPill"></span></header>
+      <div class="body" id="secretHint"></div>
+      <table>
+        <thead><tr><th style="width:28%">Tên hiển thị</th><th>Email</th><th style="width:120px">Trạng thái</th><th style="width:190px"></th></tr></thead>
+        <tbody id="accBody"></tbody>
+      </table>
+      <div class="foot">
+        <button class="btn" id="addAcc">+ Thêm hộp thư</button>
+        <button class="btn primary" id="saveAcc">Lưu</button>
+        <span class="dirty" id="accDirty" hidden>Có thay đổi chưa lưu</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <header><h2>Thông báo Windows</h2></header>
+      <div class="body hint">Sau mỗi lần chạy, tool hiện toast tóm tắt. Trình duyệt chỉ tự mở dashboard ở lần chạy đầu tiên trong ngày.</div>
+      <div class="foot"><button class="btn" data-act="test-notify">Gửi thông báo thử</button></div>
+    </div>
+  </section>
+
+  <!-- SCHEDULE -->
+  <section class="page" id="p-schedule">
+    <div class="card">
+      <header><h2>Lịch chạy tự động</h2><span id="taskPill"></span>
+        <div class="actions"><button class="btn sm" id="refreshTask">Làm mới</button></div></header>
+      <div class="body"><div class="kv" id="taskKv"><div>Trạng thái</div><div>Đang kiểm tra…</div></div></div>
+      <div class="foot">
+        <button class="btn primary" data-act="task-install">Đăng ký 9h · 15h · 21h</button>
+        <button class="btn danger" data-act="task-uninstall">Gỡ lịch</button>
+        <span class="hint" style="margin-left:auto">Máy tắt đúng giờ thì chạy bù khi bạn đăng nhập Windows.</span>
+      </div>
+    </div>
+    <div class="card">
+      <header><h2>Log gần nhất</h2><div class="actions"><button class="btn sm" id="refreshLog">Làm mới</button></div></header>
+      <div class="body"><pre class="log" id="logBox"></pre></div>
+    </div>
+  </section>
+</main>
+
+<div id="job">
+  <header><span id="jobPill"></span><b id="jobLabel"></b><button class="btn sm x" id="jobClose">Đóng</button></header>
+  <pre class="log" id="jobOut"></pre>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = ts => ts ? new Date(ts * 1000).toLocaleString('vi-VN', {hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'}) : '—';
+const pill = (cls, text) => `<span class="pill ${cls}">${esc(text)}</span>`;
+let S = null, courses = [], accounts = [];
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-BK': '1'}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  return r.json();
+}
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2500); }
+
+// ---------- nav
+document.querySelectorAll('.top nav button').forEach(b => b.onclick = () => show(b.dataset.p));
+function show(p) {
+  document.querySelectorAll('.top nav button').forEach(x => x.classList.toggle('on', x.dataset.p === p));
+  document.querySelectorAll('.page').forEach(x => x.classList.toggle('on', x.id === 'p-' + p));
+  if (p === 'schedule') { loadTask(); loadLog(); }
+  location.hash = p;
+}
+
+// ---------- status
+async function loadStatus() {
+  S = await api('/api/status');
+  const lr = S.last_run;
+  $('#lastRun').textContent = lr ? `Lần chạy cuối ${fmt(lr.ts)}${lr.ok_lms ? '' : ' · LMS lỗi'}` : 'Chưa chạy lần nào';
+  // HCMUT
+  $('#u').value = S.hcmut.username;
+  $('#pw').placeholder = S.hcmut.has_password ? '•••••••• (đã lưu)' : 'Chưa có';
+  $('#hcmutPill').innerHTML = !S.hcmut.username || !S.hcmut.has_password ? pill('bad', 'Chưa cấu hình')
+    : S.hcmut.session ? pill('ok', 'Đã đăng nhập') : pill('warn', 'Chưa kiểm tra');
+  // Mail
+  $('#secretPill').innerHTML = S.mail.client_secret ? pill('ok', 'Có OAuth client') : pill('bad', 'Thiếu OAuth client');
+  $('#secretHint').innerHTML = S.mail.client_secret
+    ? '<span class="hint">Bấm <b>Cấp quyền</b> ở từng hộp thư rồi đăng nhập đúng tài khoản trong trình duyệt. Tool chỉ có quyền đọc.</span>'
+    : `<span class="hint">Tạo OAuth client loại <b>Desktop app</b> trên Google Cloud (xem README mục 3) rồi đặt file JSON vào<br><code>${esc(S.mail.client_secret_path)}</code></span>`;
+  accounts = S.mail.accounts.map(a => ({...a}));
+  renderAccounts(); $('#accDirty').hidden = true;
+  // Courses
+  courses = S.courses.map(c => ({...c, overrides: JSON.parse(JSON.stringify(c.overrides || {})), open: false}));
+  $('#coursesSub').textContent = S.lms_fetched ? `${courses.length} môn đang học · dữ liệu LMS lúc ${fmt(S.lms_fetched)}` : '';
+  renderCourses(); $('#coursesDirty').hidden = true;
+}
+
+// ---------- courses
+const MODES = [['self', 'Tự nộp'], ['group', 'Nhóm'], ['ignore', 'Bỏ qua']];
+function renderCourses() {
+  if (!courses.length) {
+    $('#coursesBody').innerHTML = '<div class="empty">Chưa có dữ liệu môn học. Lưu tài khoản HCMUT ở tab <b>Tài khoản</b>, rồi bấm <b>Tải lại từ LMS</b>.</div>';
+    return;
+  }
+  let h = '<table><thead><tr><th>Môn</th><th style="width:230px">Ai nộp</th><th style="width:220px">Tên người nộp (nếu nhóm)</th><th style="width:110px">Bài nộp</th></tr></thead><tbody>';
+  courses.forEach((c, i) => {
+    h += `<tr><td class="cname"><b>${esc(c.shortname)}</b><span>${esc(c.fullname)}</span></td>
+      <td><div class="seg">${MODES.map(([m, l]) => `<button data-i="${i}" data-m="${m}" class="${c.mode === m ? 'on' : ''}">${l}</button>`).join('')}</div>
+        ${c.mode ? '' : '<div class="hint" style="font-size:12px;margin-top:3px">chưa phân loại</div>'}</td>
+      <td><input type="text" data-sub="${i}" value="${esc(c.submitter)}" placeholder="VD: Nguyễn Văn A" ${c.mode === 'group' ? '' : 'disabled'}></td>
+      <td>${c.assignments.length && c.mode !== 'ignore' ? `<button class="link" data-open="${i}">${c.open ? 'Ẩn' : `${c.assignments.length} bài`} ${c.open ? '▴' : '▾'}</button>` : '<span class="hint">—</span>'}</td></tr>`;
+    if (c.open && c.mode !== 'ignore') c.assignments.forEach((t, j) => {
+      const ov = c.overrides[t] || {};
+      h += `<tr class="sub"><td>${esc(t)}</td>
+        <td><select data-ov="${i}" data-j="${j}">
+          <option value="" ${!ov.mode ? 'selected' : ''}>Theo môn</option>
+          <option value="self" ${ov.mode === 'self' ? 'selected' : ''}>Tự nộp</option>
+          <option value="group" ${ov.mode === 'group' ? 'selected' : ''}>Nhóm</option></select></td>
+        <td><input type="text" data-ovsub="${i}" data-j="${j}" value="${esc(ov.submitter || '')}" placeholder="Người nộp" ${ov.mode === 'group' ? '' : 'disabled'}></td><td></td></tr>`;
+    });
+  });
+  $('#coursesBody').innerHTML = h + '</tbody></table>';
+}
+const dirtyC = () => $('#coursesDirty').hidden = false;
+$('#coursesBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.m) { const c = courses[b.dataset.i]; c.mode = c.mode === b.dataset.m ? '' : b.dataset.m; dirtyC(); renderCourses(); }
+  if (b.dataset.open) { const c = courses[b.dataset.open]; c.open = !c.open; renderCourses(); }
+});
+$('#coursesBody').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.sub !== undefined) { courses[el.dataset.sub].submitter = el.value; dirtyC(); }
+  if (el.dataset.ovsub !== undefined) {
+    const c = courses[el.dataset.ovsub], t = c.assignments[el.dataset.j];
+    c.overrides[t] = {...(c.overrides[t] || {mode: 'group'}), submitter: el.value}; dirtyC();
+  }
+});
+$('#coursesBody').addEventListener('change', e => {
+  const el = e.target; if (el.dataset.ov === undefined) return;
+  const c = courses[el.dataset.ov], t = c.assignments[el.dataset.j];
+  if (el.value) c.overrides[t] = {...(c.overrides[t] || {}), mode: el.value}; else delete c.overrides[t];
+  dirtyC(); renderCourses();
+});
+$('#saveCourses').onclick = async () => {
+  const missing = courses.filter(c => c.mode === 'group' && !c.submitter.trim()).map(c => c.shortname);
+  if (missing.length && !confirm(`Chưa điền người nộp cho: ${missing.join(', ')}. Vẫn lưu?`)) return;
+  const r = await api('/api/courses', {courses}); toast(r.msg); if (r.ok) $('#coursesDirty').hidden = true;
+};
+
+// ---------- accounts
+function renderAccounts() {
+  $('#accBody').innerHTML = accounts.map((a, i) => `<tr>
+    <td><input type="text" data-an="${i}" value="${esc(a.name)}" placeholder="VD: Mail trường"></td>
+    <td><input type="email" data-ae="${i}" value="${esc(a.email)}" placeholder="ten@hcmut.edu.vn"></td>
+    <td>${a.type === 'imap' ? pill('', 'IMAP') : a.authorized ? pill('ok', 'Đã cấp quyền') : pill('warn', 'Chưa cấp quyền')}</td>
+    <td style="text-align:right"><button class="btn sm" data-auth="${i}" ${a.type === 'imap' || !S.mail.client_secret ? 'disabled' : ''}>Cấp quyền</button>
+      <button class="btn sm danger" data-del="${i}">Xoá</button></td></tr>`).join('')
+    || '<tr><td colspan="4" class="empty">Chưa có hộp thư nào.</td></tr>';
+}
+$('#accBody').addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset.an !== undefined) accounts[el.dataset.an].name = el.value;
+  if (el.dataset.ae !== undefined) accounts[el.dataset.ae].email = el.value;
+  $('#accDirty').hidden = false;
+});
+$('#accBody').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.del !== undefined) { accounts.splice(+b.dataset.del, 1); renderAccounts(); $('#accDirty').hidden = false; }
+  if (b.dataset.auth !== undefined) {
+    if (!$('#accDirty').hidden) { toast('Lưu danh sách hộp thư trước đã'); return; }
+    runJob('/api/gmail-auth', {name: accounts[b.dataset.auth].name});
+  }
+});
+$('#addAcc').onclick = () => { accounts.push({name: '', email: '', type: 'gmail_api', authorized: false}); renderAccounts(); $('#accDirty').hidden = false; };
+$('#saveAcc').onclick = async () => { const r = await api('/api/accounts', {accounts}); toast(r.msg); await loadStatus(); };
+$('#saveCred').onclick = async () => {
+  const r = await api('/api/credentials', {username: $('#u').value, password: $('#pw').value});
+  $('#pw').value = ''; toast(r.msg); loadStatus();
+};
+
+// ---------- schedule & log
+async function loadTask() {
+  $('#taskKv').innerHTML = '<div>Trạng thái</div><div>Đang kiểm tra…</div>';
+  const t = await api('/api/task');
+  $('#taskPill').innerHTML = t.installed ? pill('ok', 'Đã đăng ký') : pill('warn', 'Chưa đăng ký');
+  $('#taskKv').innerHTML = t.installed
+    ? `<div>Giờ chạy</div><div>${esc((t.times || []).join(' · '))}</div>
+       <div>Lần chạy kế tiếp</div><div>${esc(t.next)}</div>
+       <div>Lần chạy trước</div><div>${esc(t.last)} · mã kết quả ${esc(t.result)}${t.result === 0 ? ' (OK)' : ''}</div>`
+    : `<div>Trạng thái</div><div>Chưa có lịch chạy tự động${t.error ? ' · ' + esc(t.error) : ''}</div>`;
+}
+async function loadLog() { const r = await api('/api/log'); const b = $('#logBox'); b.textContent = r.log || '(trống)'; b.scrollTop = b.scrollHeight; }
+$('#refreshTask').onclick = loadTask;
+$('#refreshLog').onclick = loadLog;
+
+// ---------- jobs
+let polling = null;
+document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+  if (b.dataset.act.startsWith('task-uninstall') && !confirm('Gỡ lịch chạy tự động?')) return;
+  runJob('/api/' + b.dataset.act, {});
+});
+$('#runBtn').onclick = () => runJob('/api/run', {});
+$('#jobClose').onclick = () => $('#job').style.display = 'none';
+async function runJob(path, body) {
+  const r = await api(path, body);
+  if (!r.ok) { toast(r.msg); }
+  $('#job').style.display = 'block';
+  pollJob();
+}
+async function pollJob() {
+  clearTimeout(polling);
+  const j = await api('/api/job'); if (!j) return;
+  $('#jobLabel').textContent = j.label;
+  $('#jobPill').innerHTML = j.running ? pill('warn', 'Đang chạy') : j.returncode === 0 ? pill('ok', 'Xong') : pill('bad', `Lỗi (${j.returncode})`);
+  $('#runBtn').disabled = j.running;
+  const out = $('#jobOut'); const atEnd = out.scrollTop + out.clientHeight >= out.scrollHeight - 10;
+  out.textContent = j.output || '…'; if (atEnd) out.scrollTop = out.scrollHeight;
+  if (j.running) { polling = setTimeout(pollJob, 1000); return; }
+  await loadStatus();
+  $('#dashFrame').src = '/dashboard?' + Date.now();
+  if ($('#p-schedule').classList.contains('on')) { loadTask(); loadLog(); }
+}
+
+loadStatus().then(() => {
+  const p = location.hash.slice(1);
+  if (['dash', 'courses', 'accounts', 'schedule'].includes(p)) show(p);
+  else if (!S.hcmut.username) show('accounts');
+});
+api('/api/job').then(j => { if (j && j.running) { $('#job').style.display = 'block'; pollJob(); } });
+</script>
+</body>
+</html>

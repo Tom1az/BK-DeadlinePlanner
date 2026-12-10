@@ -1,0 +1,45 @@
+# Copy to config.yaml. Only the keys you want to change are needed; see bk_morning/config.py for defaults.
+
+lms:
+  lookback_days: 7          # still show overdue items up to 7 days old
+  lookahead_days: 60
+
+mail:
+  domain: hcmut.edu.vn
+  lookback_days: 3
+  show_other_domain_mail: true   # list non-teacher mail from the domain in a collapsed section
+  extra_teachers: []             # extra teacher emails or full names, e.g. ["nva@hcmut.edu.vn", "Trần Thị B"]
+  ignore_senders: []
+  accounts:
+    - name: Mail trường
+      type: gmail_api            # gmail_api (OAuth, recommended) | imap (app password)
+      email: ten.ho@hcmut.edu.vn # optional: pre-selects the account on Google's login screen
+    - name: Gmail cá nhân
+      type: gmail_api
+      email: ban@gmail.com
+    # IMAP fallback if the school Workspace blocks OAuth apps:
+    # - name: Mail trường
+    #   type: imap
+    #   user_env: SCHOOL_IMAP_USER
+    #   password_env: SCHOOL_IMAP_PASSWORD
+
+output:
+  open_browser: first_of_day   # always | first_of_day | never  (a toast is shown on every run)
+  toast: true
+
+priority:
+  remind_group_hours: 48       # "nhắc nhóm" when a group item is due within this many hours
+
+# Filled by `./bk setup`. Key = course shortname on LMS.
+# mode: self (tôi tự nộp) | group (người khác nộp) | ignore (không theo dõi)
+# overrides: per-assignment exceptions, matched by a substring of the assignment title.
+courses:
+  # CO3093:
+  #   name: Mạng máy tính
+  #   mode: self
+  #   overrides:
+  #     "Bài tập lớn": { mode: group, submitter: "Nguyễn Văn A" }
+  # CO3101:
+  #   name: Đồ án tổng hợp
+  #   mode: group
+  #   submitter: "Trần Thị B"

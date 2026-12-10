@@ -1,0 +1,280 @@
+"""Local control panel: ./bk ui  ->  http://127.0.0.1:8765
+
+Stdlib-only HTTP server bound to 127.0.0.1. Long actions (run, LMS check, Gmail auth,
+task install) are spawned as `bk` subprocesses so the UI never blocks and every action
+behaves exactly like the CLI.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from .config import PROJECT_DIR, load_config
+from .lms import SESSION_PATH
+from .mail import CLIENT_SECRET, _token_path
+from .state import State
+
+UI_HTML = Path(__file__).parent / "templates" / "ui.html"
+ENV_PATH = PROJECT_DIR / ".env"
+LOG_PATH = PROJECT_DIR / "logs" / "bk-morning.log"
+
+
+# ------------------------------------------------------------------ background jobs
+class Job:
+    def __init__(self, label: str, argv: list[str]):
+        self.label, self.argv = label, argv
+        self.lines: list[str] = []
+        self.started = time.time()
+        self.returncode: int | None = None
+        env = {k: v for k, v in os.environ.items() if not k.startswith("HCMUT_")}  # re-read fresh .env
+        env["PYTHONUNBUFFERED"] = "1"
+        self.proc = subprocess.Popen(argv, cwd=PROJECT_DIR, env=env, stdout=subprocess.PIPE,
+                                     stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, bufsize=1)
+        threading.Thread(target=self._pump, daemon=True).start()
+
+    def _pump(self) -> None:
+        for line in self.proc.stdout:
+            self.lines.append(line.rstrip())
+            del self.lines[:-300]
+        self.returncode = self.proc.wait()
+
+    def to_dict(self) -> dict:
+        return {"label": self.label, "running": self.returncode is None, "returncode": self.returncode,
+                "started": int(self.started), "output": "\n".join(self.lines[-120:])}
+
+
+JOB: Job | None = None
+JOB_LOCK = threading.Lock()
+
+
+def start_job(label: str, *args: str) -> tuple[bool, str]:
+    global JOB
+    with JOB_LOCK:
+        if JOB and JOB.returncode is None:
+            return False, f"Đang chạy: {JOB.label}"
+        JOB = Job(label, [sys.executable, "-m", "bk_morning", *args])
+        return True, label
+
+
+def start_shell_job(label: str, argv: list[str]) -> tuple[bool, str]:
+    global JOB
+    with JOB_LOCK:
+        if JOB and JOB.returncode is None:
+            return False, f"Đang chạy: {JOB.label}"
+        JOB = Job(label, argv)
+        return True, label
+
+
+# ------------------------------------------------------------------ helpers
+def read_env() -> dict:
+    out = {}
+    if ENV_PATH.exists():
+        for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                out[k.strip()] = v.strip()
+    return out
+
+
+def write_env(updates: dict) -> None:
+    lines = ENV_PATH.read_text(encoding="utf-8").splitlines() if ENV_PATH.exists() else []
+    done = set()
+    for i, line in enumerate(lines):
+        k = line.split("=", 1)[0].strip()
+        if k in updates and not line.lstrip().startswith("#"):
+            lines[i] = f"{k}={updates[k]}"
+            done.add(k)
+    lines += [f"{k}={v}" for k, v in updates.items() if k not in done]
+    ENV_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    os.chmod(ENV_PATH, 0o600)
+
+
+def task_status() -> dict:
+    script = ("$t = Get-ScheduledTask -TaskName 'bk-morning' -ErrorAction SilentlyContinue; "
+              "if ($t) { $i = $t | Get-ScheduledTaskInfo; "
+              "@{installed=$true; state=\"$($t.State)\"; next=$i.NextRunTime.ToString('HH:mm dd/MM/yyyy'); "
+              "last=$i.LastRunTime.ToString('HH:mm dd/MM/yyyy'); result=$i.LastTaskResult; "
+              "times=@($t.Triggers | ForEach-Object { ([datetime]$_.StartBoundary).ToString('HH:mm') })} "
+              "| ConvertTo-Json -Compress } else { '{\"installed\":false}' }")
+    try:
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                           cwd="/mnt/c", capture_output=True, text=True, timeout=20)
+        return json.loads(r.stdout.strip() or '{"installed":false}')
+    except Exception as e:  # noqa: BLE001
+        return {"installed": False, "error": str(e)}
+
+
+def status() -> dict:
+    cfg, st = load_config(), State()
+    env = read_env()
+    snap = st.data.get("lms_snapshot") or {}
+    last = st.data["runs"][-1] if st.data["runs"] else None
+    accounts = []
+    for a in cfg.mail.get("accounts") or []:
+        accounts.append({"name": a["name"], "email": a.get("email", ""), "type": a.get("type", "gmail_api"),
+                         "authorized": a.get("type") == "imap" or _token_path(a).exists()})
+    courses = []
+    events = snap.get("events", [])
+    for c in snap.get("courses", []):
+        ccfg = cfg.courses.get(c["shortname"]) or {}
+        titles = list(dict.fromkeys(e["title"] for e in events
+                                    if e["course_id"] == c["id"] and e.get("kind", "deadline") == "deadline"))
+        titles += [t for t in (ccfg.get("overrides") or {}) if t not in titles]
+        courses.append({**c, "mode": ccfg.get("mode", ""), "submitter": ccfg.get("submitter", ""),
+                        "overrides": ccfg.get("overrides") or {}, "assignments": titles})
+    dash = cfg.output_dir / "dashboard.html"
+    return {
+        "hcmut": {"username": env.get("HCMUT_USERNAME", ""), "has_password": bool(env.get("HCMUT_PASSWORD")),
+                  "session": SESSION_PATH.exists()},
+        "last_run": last,
+        "lms_fetched": snap.get("fetched_at"),
+        "courses": courses,
+        "mail": {"client_secret": CLIENT_SECRET.exists(), "client_secret_path": str(CLIENT_SECRET),
+                 "accounts": accounts},
+        "dashboard": dash.exists(),
+        "dashboard_mtime": int(dash.stat().st_mtime) if dash.exists() else None,
+        "output": cfg.output,
+    }
+
+
+def save_courses(payload: list[dict]) -> None:
+    cfg = load_config()
+    for c in payload:
+        short, mode = c["shortname"], c.get("mode", "")
+        if not mode:
+            cfg.courses.pop(short, None)
+            continue
+        entry = {"name": c.get("fullname", ""), "mode": mode}
+        if mode == "group":
+            entry["submitter"] = (c.get("submitter") or "").strip()
+        ov = {t: v for t, v in (c.get("overrides") or {}).items() if v.get("mode") in ("self", "group")}
+        for v in ov.values():
+            if v["mode"] == "self":
+                v.pop("submitter", None)
+        if ov:
+            entry["overrides"] = ov
+        cfg.courses[short] = entry
+    cfg.save()
+
+
+def save_accounts(payload: list[dict]) -> None:
+    cfg = load_config()
+    old = {a["name"]: a for a in cfg.mail.get("accounts") or []}
+    accs = []
+    for a in payload:
+        name = (a.get("name") or "").strip()
+        if not name:
+            continue
+        base = old.get(name, {"type": "gmail_api"})
+        accs.append({**base, "name": name, "email": (a.get("email") or "").strip()})
+    cfg.mail["accounts"] = accs
+    cfg.save(mail_accounts=True)
+
+
+# ------------------------------------------------------------------ http
+class Handler(BaseHTTPRequestHandler):
+    server_version = "bk-morning"
+
+    def log_message(self, *a):  # quiet
+        pass
+
+    def _send(self, code: int, body: bytes, ctype: str) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, obj, code: int = 200) -> None:
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+    def _host_ok(self) -> bool:  # blocks DNS-rebinding
+        host = (self.headers.get("Host") or "").split(":")[0]
+        return host in ("127.0.0.1", "localhost")
+
+    def do_GET(self) -> None:
+        if not self._host_ok():
+            return self._send(403, b"forbidden", "text/plain")
+        path = self.path.split("?")[0]
+        if path == "/":
+            return self._send(200, UI_HTML.read_bytes(), "text/html; charset=utf-8")
+        if path == "/dashboard":
+            f = load_config().output_dir / "dashboard.html"
+            if f.exists():
+                return self._send(200, f.read_bytes(), "text/html; charset=utf-8")
+            return self._send(200, "<p style='font-family:sans-serif;color:#777;padding:24px'>"
+                                   "Chưa có dashboard. Bấm <b>Cập nhật ngay</b>.</p>".encode(), "text/html; charset=utf-8")
+        if path == "/api/status":
+            return self._json(status())
+        if path == "/api/job":
+            return self._json(JOB.to_dict() if JOB else None)
+        if path == "/api/task":
+            return self._json(task_status())
+        if path == "/api/log":
+            lines = LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()[-80:] if LOG_PATH.exists() else []
+            return self._json({"log": "\n".join(lines)})
+        self._send(404, b"not found", "text/plain")
+
+    def do_POST(self) -> None:
+        # Custom header + JSON body => browsers must preflight cross-site requests, which we never approve.
+        if not self._host_ok() or self.headers.get("X-BK") != "1":
+            return self._send(403, b"forbidden", "text/plain")
+        n = int(self.headers.get("Content-Length") or 0)
+        body = json.loads(self.rfile.read(n) or b"{}")
+        path = self.path
+        try:
+            if path == "/api/run":
+                ok, msg = start_job("Cập nhật dashboard", "run", "--no-open")
+            elif path == "/api/check-lms":
+                ok, msg = start_job("Kiểm tra đăng nhập LMS", "courses")
+            elif path == "/api/login-manual":
+                ok, msg = start_job("Đăng nhập LMS thủ công", "login")
+            elif path == "/api/test-notify":
+                ok, msg = start_job("Thử thông báo", "test-notify")
+            elif path == "/api/gmail-auth":
+                ok, msg = start_job(f"Cấp quyền Gmail: {body['name']}", "auth-gmail", body["name"])
+            elif path == "/api/task-install":
+                ok, msg = start_shell_job("Đăng ký lịch chạy", [str(PROJECT_DIR / "scripts" / "install_task.sh")])
+            elif path == "/api/task-uninstall":
+                ok, msg = start_shell_job("Gỡ lịch chạy", [str(PROJECT_DIR / "scripts" / "install_task.sh"), "--uninstall"])
+            elif path == "/api/credentials":
+                upd = {"HCMUT_USERNAME": body.get("username", "").strip()}
+                if body.get("password"):
+                    upd["HCMUT_PASSWORD"] = body["password"]
+                write_env(upd)
+                if body.get("password") and SESSION_PATH.exists():
+                    SESSION_PATH.unlink()  # force a fresh login with the new password
+                ok, msg = True, "Đã lưu tài khoản"
+            elif path == "/api/courses":
+                save_courses(body["courses"])
+                ok, msg = True, "Đã lưu phân loại môn"
+            elif path == "/api/accounts":
+                save_accounts(body["accounts"])
+                ok, msg = True, "Đã lưu danh sách hộp thư"
+            else:
+                return self._send(404, b"not found", "text/plain")
+        except Exception as e:  # noqa: BLE001
+            return self._json({"ok": False, "msg": f"Lỗi: {e}"}, 500)
+        self._json({"ok": ok, "msg": msg})
+
+
+def serve(port: int = 8765, open_browser: bool = True) -> None:
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    url = f"http://127.0.0.1:{port}/"
+    print(f"bk-morning UI: {url}  (Ctrl+C để tắt)")
+    if open_browser:
+        from .notify import open_target
+        threading.Timer(0.5, open_target, args=(url,)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
