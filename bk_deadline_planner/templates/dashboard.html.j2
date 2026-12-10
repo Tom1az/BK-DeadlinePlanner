@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BK Morning · {{ generated_label }}</title>
+<title>BK-DeadlinePlanner · {{ generated_label }}</title>
+<link rel="icon" type="image/png" href="{{ favicon }}">
 <style>
   :root {
     --bg: #f6f6f4; --surface: #ffffff; --ink: #0b0b0b; --ink-2: #555; --ink-3: #8a8a8a;
@@ -24,7 +25,8 @@
   a { color: inherit; }
   .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 20px 48px; }
   header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 18px; }
-  header h1 { font-size: 22px; margin: 0; }
+  header h1 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 10px; }
+  header h1 img { width: 30px; height: 30px; }
   header .meta { color: var(--ink-3); font-size: 13px; }
   .alerts > div { border: 1px solid var(--critical); border-left-width: 4px; background: var(--surface);
                   padding: 8px 12px; border-radius: 6px; margin-bottom: 8px; font-size: 13px; }
@@ -117,7 +119,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>☀️ Việc cần làm · {{ today_label }}</h1>
+    <h1><img src="{{ favicon }}" alt="BK-DeadlinePlanner">Việc cần làm · {{ today_label }}</h1>
     <span class="meta">Cập nhật lúc {{ generated_label }}{% if lms_fetched_label %} · LMS lấy lúc {{ lms_fetched_label }}{% endif %}</span>
   </header>
 
@@ -257,7 +259,7 @@
   </form>
   <datalist id="whoList">{% for s in submitters %}<option value="{{ s }}">{% endfor %}</datalist>
 
-  <footer>bk-morning · dữ liệu chỉ lưu trên máy bạn</footer>
+  <footer>BK-DeadlinePlanner · dữ liệu chỉ lưu trên máy bạn</footer>
 </div>
 
 <script>

@@ -21,8 +21,9 @@ from .mail import CLIENT_SECRET, _token_path
 from .state import State
 
 UI_HTML = Path(__file__).parent / "templates" / "ui.html"
+FAVICON = PROJECT_DIR / "assets" / "favicon.png"
 ENV_PATH = PROJECT_DIR / ".env"
-LOG_PATH = PROJECT_DIR / "logs" / "bk-morning.log"
+LOG_PATH = PROJECT_DIR / "logs" / "bk-deadline-planner.log"
 
 
 # ------------------------------------------------------------------ background jobs
@@ -58,7 +59,7 @@ def start_job(label: str, *args: str) -> tuple[bool, str]:
     with JOB_LOCK:
         if JOB and JOB.returncode is None:
             return False, f"Đang chạy: {JOB.label}"
-        JOB = Job(label, [sys.executable, "-m", "bk_morning", *args])
+        JOB = Job(label, [sys.executable, "-m", "bk_deadline_planner", *args])
         return True, label
 
 
@@ -96,7 +97,7 @@ def write_env(updates: dict) -> None:
 
 
 def task_status() -> dict:
-    script = ("$t = Get-ScheduledTask -TaskName 'bk-morning' -ErrorAction SilentlyContinue; "
+    script = ("$t = Get-ScheduledTask -TaskName 'BK-DeadlinePlanner' -ErrorAction SilentlyContinue; "
               "if ($t) { $i = $t | Get-ScheduledTaskInfo; "
               "@{installed=$true; state=\"$($t.State)\"; next=$i.NextRunTime.ToString('HH:mm dd/MM/yyyy'); "
               "last=$i.LastRunTime.ToString('HH:mm dd/MM/yyyy'); result=$i.LastTaskResult; "
@@ -214,7 +215,7 @@ def save_accounts(payload: list[dict]) -> None:
 
 # ------------------------------------------------------------------ http
 class Handler(BaseHTTPRequestHandler):
-    server_version = "bk-morning"
+    server_version = "BK-DeadlinePlanner"
 
     def log_message(self, *a):  # quiet
         pass
@@ -240,6 +241,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/":
             return self._send(200, UI_HTML.read_bytes(), "text/html; charset=utf-8")
+        if path in ("/favicon.png", "/favicon.ico") and FAVICON.exists():
+            return self._send(200, FAVICON.read_bytes(), "image/png")
         if path == "/dashboard":
             f = load_config().output_dir / "dashboard.html"
             if f.exists():
@@ -305,7 +308,7 @@ class Handler(BaseHTTPRequestHandler):
 def serve(port: int = 8765, open_browser: bool = True) -> None:
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{port}/"
-    print(f"bk-morning UI: {url}  (Ctrl+C để tắt)")
+    print(f"BK-DeadlinePlanner UI: {url}  (Ctrl+C để tắt)")
     if open_browser:
         from .notify import open_target
         threading.Timer(0.5, open_target, args=(url,)).start()

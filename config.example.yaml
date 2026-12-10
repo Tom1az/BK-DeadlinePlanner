@@ -1,4 +1,4 @@
-# Copy to config.yaml. Only the keys you want to change are needed; see bk_morning/config.py for defaults.
+# Copy to config.yaml. Only the keys you want to change are needed; see bk_deadline_planner/config.py for defaults.
 
 lms:
   lookback_days: 7          # still show overdue items up to 7 days old

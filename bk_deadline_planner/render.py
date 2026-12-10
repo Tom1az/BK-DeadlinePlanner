@@ -1,6 +1,7 @@
 """Render the dashboard HTML."""
 from __future__ import annotations
 
+import base64
 import json
 import time
 from datetime import datetime
@@ -11,6 +12,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from .priority import Item
 
 TEMPLATES = Path(__file__).parent / "templates"
+FAVICON = Path(__file__).resolve().parent.parent / "assets" / "favicon.png"
 COLUMNS = [
     ("urgent", "Hôm nay / quá hạn", "🔴", "critical"),
     ("soon", "Trong 3 ngày", "🟠", "serious"),
@@ -59,6 +61,7 @@ def render(out_path: Path, *, items: list[Item], done: list[dict], teacher_mails
     }
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html", "j2"]))
     html = env.get_template("dashboard.html.j2").render(
+        favicon="data:image/png;base64," + base64.b64encode(FAVICON.read_bytes()).decode() if FAVICON.exists() else "",
         today_label=f"{WEEKDAYS[datetime.now().weekday()]}, {datetime.now():%d/%m/%Y}",
         generated_label=datetime.fromtimestamp(now).strftime("%H:%M %d/%m"),
         lms_fetched_label=datetime.fromtimestamp(lms_fetched).strftime("%H:%M %d/%m") if lms_fetched else "",

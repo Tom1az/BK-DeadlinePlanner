@@ -1,4 +1,4 @@
-"""bk-morning command line.
+"""BK-DeadlinePlanner command line.
 
   ./bk run            fetch LMS + mail, render dashboard, notify   (used by the scheduler)
   ./bk setup          classify current courses: tự nộp / nhóm (+ người nộp) / bỏ qua, per-assignment overrides
@@ -19,13 +19,13 @@ import time
 from .config import PROJECT_DIR, Config, load_config
 from .state import State
 
-log = logging.getLogger("bk_morning")
+log = logging.getLogger("bk_deadline_planner")
 
 
 def setup_logging(verbose: bool) -> None:
     (PROJECT_DIR / "logs").mkdir(exist_ok=True)
     fmt = "%(asctime)s %(levelname)s %(name)s: %(message)s"
-    handlers = [logging.FileHandler(PROJECT_DIR / "logs" / "bk-morning.log", encoding="utf-8"),
+    handlers = [logging.FileHandler(PROJECT_DIR / "logs" / "bk-deadline-planner.log", encoding="utf-8"),
                 logging.StreamHandler(sys.stderr)]
     logging.basicConfig(level=logging.DEBUG if verbose else logging.INFO, format=fmt, handlers=handlers)
     for noisy in ("googleapiclient", "urllib3", "google_auth_oauthlib", "asyncio"):
@@ -325,7 +325,7 @@ def cmd_demo(args) -> int:
 
 def cmd_test_notify(args) -> int:
     from .notify import toast
-    toast("bk-morning", ["Thông báo thử nghiệm ✅", "Nếu bạn thấy cái này là toast hoạt động."])
+    toast("BK-DeadlinePlanner", ["Thông báo thử nghiệm ✅", "Nếu bạn thấy cái này là toast hoạt động."])
     return 0
 
 

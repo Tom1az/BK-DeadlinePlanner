@@ -1,4 +1,4 @@
-# Registers the "bk-morning" scheduled task: runs at 09:00, 15:00, 21:00 daily.
+# Registers the "BK-DeadlinePlanner" scheduled task: runs at 09:00, 15:00, 21:00 daily.
 # If the PC was off at a scheduled time, it runs as soon as you log in (StartWhenAvailable).
 # Usage (from WSL):  ./scripts/install_task.sh        Remove:  ./scripts/install_task.sh --uninstall
 param(
@@ -8,10 +8,16 @@ param(
   [switch]$Uninstall
 )
 $ErrorActionPreference = "Stop"
-$TaskName = "bk-morning"
+$TaskName = "BK-DeadlinePlanner"
+
+# Remove the task registered under the app's old name, if any.
+if (Get-ScheduledTask -TaskName "bk-morning" -ErrorAction SilentlyContinue) {
+  Unregister-ScheduledTask -TaskName "bk-morning" -Confirm:$false
+  Write-Host "Removed legacy task bk-morning"
+}
 
 if ($Uninstall) {
-  Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false
+  Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
   Write-Host "Removed task $TaskName"
   exit 0
 }

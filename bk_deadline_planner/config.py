@@ -11,7 +11,12 @@ from dotenv import load_dotenv
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 CONFIG_PATH = PROJECT_DIR / "config.yaml"
 # Secrets & state live outside the project folder so they never end up in git.
-PRIVATE_DIR = Path(os.environ.get("BK_MORNING_HOME", Path.home() / ".config" / "bk-morning"))
+PRIVATE_DIR = Path(os.environ.get("BK_PLANNER_HOME", Path.home() / ".config" / "bk-deadline-planner"))
+_LEGACY_PRIVATE_DIR = Path.home() / ".config" / "bk-morning"   # name used before the rename
+
+# One-time migration from the old folder name (keeps LMS session, Gmail tokens, state).
+if "BK_PLANNER_HOME" not in os.environ and not PRIVATE_DIR.exists() and _LEGACY_PRIVATE_DIR.is_dir():
+    _LEGACY_PRIVATE_DIR.rename(PRIVATE_DIR)
 
 DEFAULTS: dict = {
     "lms": {
