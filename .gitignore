@@ -5,3 +5,7 @@ logs/
 __pycache__/
 *.pyc
 config.yaml
+
+# OAuth client secrets: share privately, never commit
+client_secret*.json
+google_client_secret.json

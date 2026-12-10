@@ -238,7 +238,7 @@ async function loadStatus() {
   $('#secretPill').innerHTML = S.mail.client_secret ? pill('ok', 'Có OAuth client') : pill('bad', 'Thiếu OAuth client');
   $('#secretHint').innerHTML = S.mail.client_secret
     ? '<span class="hint">Bấm <b>Cấp quyền</b> ở từng hộp thư rồi đăng nhập đúng tài khoản trong trình duyệt. Tool chỉ có quyền đọc.</span>'
-    : `<span class="hint">Tạo OAuth client loại <b>Desktop app</b> trên Google Cloud (xem README mục 3) rồi đặt file JSON vào<br><code>${esc(S.mail.client_secret_path)}</code></span>`;
+    : `<span class="hint">Nhận file <b>google_client_secret.json</b> từ người chia sẻ app, hoặc tự tạo OAuth client loại <b>Desktop app</b> (README bước 4), rồi đặt file vào<br><code>${esc(S.mail.client_secret_path)}</code></span>`;
   accounts = S.mail.accounts.map(a => ({...a}));
   renderAccounts(); $('#accDirty').hidden = true;
   // Courses

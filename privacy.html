@@ -4,48 +4,117 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy – BK-DeadlinePlanner</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #222; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; max-width: 760px; margin: 40px auto; padding: 0 20px;
+           line-height: 1.65; color: #1f2328; }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+    header img { width: 56px; height: 56px; }
+    h1 { margin: 0; font-size: 28px; }
+    h2 { margin-top: 32px; font-size: 20px; }
+    .sub { color: #59636e; margin: 2px 0 0; }
+    .note { background: #fff8c5; border: 1px solid #d4a72c66; border-radius: 8px; padding: 10px 14px; }
+    nav { margin: 18px 0 28px; display: flex; gap: 16px; flex-wrap: wrap; }
+    nav a, a { color: #0969da; }
+    code { background: #f6f8fa; padding: 1px 5px; border-radius: 4px; font-size: 90%; }
+    table { border-collapse: collapse; width: 100%; font-size: 15px; }
+    th, td { border: 1px solid #d1d9e0; padding: 6px 10px; text-align: left; vertical-align: top; }
+    th { background: #f6f8fa; }
+    footer { margin-top: 40px; color: #59636e; font-size: 14px; border-top: 1px solid #d1d9e0; padding-top: 14px; }
   </style>
 </head>
 <body>
-  <h1>Privacy Policy</h1>
+  <header>
+    <img src="assets/logo.png" alt="BK-DeadlinePlanner logo">
+    <div><h1>BK-DeadlinePlanner</h1><p class="sub">Deadline &amp; lecturer-mail dashboard for HCMUT students</p></div>
+  </header>
+  <nav>
+    <a href="index.html">Trang chủ</a>
+    <a href="privacy.html">Privacy Policy</a>
+    <a href="terms.html">Terms of Service</a>
+    <a href="https://github.com/Tom1az/BK-DeadlinePlanner">Source code (GitHub)</a>
+  </nav>
+  <h1 style="font-size:24px">Privacy Policy</h1>
   <p><em>Last updated: December 10, 2026</em></p>
 
-  <h2>1. What data the app accesses</h2>
-  <p>BK-DeadlinePlanner requests the Google OAuth scope
-  <code>https://www.googleapis.com/auth/gmail.readonly</code>. It reads email metadata and content
-  only to identify messages sent by the user's lecturers.</p>
+  <p class="note">Short version: BK-DeadlinePlanner runs on your computer. It reads your Gmail <strong>read-only</strong>,
+  keeps everything on your computer, and never sends your data to the developer or anyone else.</p>
 
-  <h2>2. How the data is used</h2>
+  <h2>1. Who we are</h2>
+  <p>BK-DeadlinePlanner ("the app") is an open-source desktop tool. There is no server operated by the developer:
+  each user runs their own copy of the app on their own computer.</p>
+
+  <h2>2. Google user data the app accesses</h2>
+  <p>The app requests the Google OAuth scope <code>https://www.googleapis.com/auth/gmail.readonly</code>.
+  With it, the app searches the user's mailbox for messages from the <code>hcmut.edu.vn</code> domain received in
+  the last few days (3 by default) and reads, for each message:</p>
   <ul>
-    <li>Data is used only to display lecturer emails and course deadlines in a personal dashboard.</li>
-    <li>The app never sends, modifies or deletes any email.</li>
-    <li>Data is not used for advertising, profiling, or training AI/ML models.</li>
+    <li>the <code>From</code>, <code>Subject</code> and <code>Date</code> headers,</li>
+    <li>the short preview text (snippet) that Gmail provides,</li>
+    <li>whether the message is unread.</li>
+  </ul>
+  <p>The app does not download full message bodies or attachments.</p>
+
+  <h2>3. How Google user data is used</h2>
+  <ul>
+    <li>Only to show the user, in their own local dashboard, which recent emails come from their lecturers.</li>
+    <li>The app never sends, modifies, labels or deletes any email.</li>
+    <li>Google user data is <strong>not</strong> used for advertising, sold, used to build user profiles, or used
+      to develop, improve or train generalized or non-personalized AI/ML models.</li>
+    <li>No human reads the data, except the user on their own computer.</li>
   </ul>
 
-  <h2>3. Storage and sharing</h2>
+  <h2>4. Storage, retention and sharing</h2>
+  <table>
+    <tr><th>Data</th><th>Where it is stored</th><th>How long</th></tr>
+    <tr><td>Gmail OAuth tokens</td><td><code>~/.config/bk-deadline-planner/gmail_tokens/</code> on the user's computer</td>
+      <td>Until the user revokes access or deletes the folder</td></tr>
+    <tr><td>Sender, subject, date and snippet of the emails shown</td><td><code>~/.config/bk-deadline-planner/state.json</code>
+      and <code>output/dashboard.html</code> on the user's computer</td><td>Replaced on every run (3 times a day)</td></tr>
+    <tr><td>HCMUT LMS username and password, LMS session</td><td><code>.env</code> in the app folder and
+      <code>~/.config/bk-deadline-planner/</code> on the user's computer</td><td>Until the user deletes them</td></tr>
+  </table>
+  <p>Files containing credentials or tokens are readable only by the user's own account (permissions 600/700).
+  No data is transmitted to the developer or to any third party. The app only connects to Google (Gmail API) and to
+  HCMUT's own systems (<code>lms.hcmut.edu.vn</code>, <code>sso.hcmut.edu.vn</code>).</p>
+
+  <h2>5. Revoking access and deleting data</h2>
   <ul>
-    <li>All data and OAuth tokens are stored only on the user's own computer.</li>
-    <li>No data is sent to any server operated by the developer or to any third party.</li>
+    <li>Revoke the app's access to Google at any time at
+      <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</li>
+    <li>Delete all local data by removing the folder <code>~/.config/bk-deadline-planner/</code>, the files
+      <code>.env</code> and <code>output/</code> in the app folder, or the whole app folder.</li>
   </ul>
 
-  <h2>4. Revoking access</h2>
-  <p>You can revoke the app's access at any time at
-  <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>,
-  and delete the local token files from your computer.</p>
-
-  <h2>5. Google API Services User Data Policy</h2>
-  <p>BK-DeadlinePlanner's use of information received from Google APIs adheres to the
+  <h2>6. Google API Services User Data Policy</h2>
+  <p>BK-DeadlinePlanner's use and transfer of information received from Google APIs adheres to the
   <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>,
   including the Limited Use requirements.</p>
 
-  <h2>6. Contact</h2>
-  <p>Questions: <a href="mailto:phuocnghia02052006@gmail.com">phuocnghia02052006@gmail.com</a></p>
+  <h2>7. Changes</h2>
+  <p>Changes to this policy are published on this page and in the project's
+  <a href="https://github.com/Tom1az/BK-DeadlinePlanner/commits/main/privacy.html">commit history</a>.</p>
 
-  <hr>
-  <p><strong>Tóm tắt (Tiếng Việt):</strong> App chỉ có quyền <em>đọc</em> Gmail để lọc mail từ giảng viên.
-  Không gửi, sửa hay xoá mail. Mọi dữ liệu và token chỉ lưu trên máy người dùng, không chia sẻ cho
-  bất kỳ ai. Có thể thu hồi quyền tại myaccount.google.com/permissions.</p>
+  <h2>8. Contact</h2>
+  <p>Questions: <a href="mailto:phuocnghia02052006@gmail.com">phuocnghia02052006@gmail.com</a>, or open an issue on
+  <a href="https://github.com/Tom1az/BK-DeadlinePlanner/issues">GitHub</a>.</p>
+
+  <h2>Tóm tắt tiếng Việt</h2>
+  <ul>
+    <li>App chỉ có quyền <strong>đọc</strong> Gmail, và chỉ đọc người gửi, tiêu đề, ngày, đoạn trích ngắn và trạng
+      thái đã đọc của mail từ <code>hcmut.edu.vn</code> vài ngày gần đây. Không đọc toàn bộ nội dung, không tải file đính kèm.</li>
+    <li>App không gửi, sửa hay xoá mail. Dữ liệu không dùng cho quảng cáo hay huấn luyện AI.</li>
+    <li>Token Gmail, bản lưu mail gần nhất, tài khoản và mật khẩu LMS <strong>chỉ lưu trên máy bạn</strong>,
+      không gửi cho nhà phát triển hay bất kỳ ai.</li>
+    <li>Thu hồi quyền tại myaccount.google.com/permissions. Xoá dữ liệu bằng cách xoá thư mục
+      <code>~/.config/bk-deadline-planner/</code> và file <code>.env</code>.</li>
+  </ul>
+
+  <footer>
+    BK-DeadlinePlanner is an independent, open-source student project. It is <strong>not affiliated with, endorsed by
+    or operated by</strong> Ho Chi Minh City University of Technology (HCMUT) or Google.<br>
+    BK-DeadlinePlanner là dự án mã nguồn mở của sinh viên, <strong>không phải sản phẩm chính thức</strong> của
+    Trường Đại học Bách khoa – ĐHQG-HCM hay của Google.
+  </footer>
 </body>
 </html>

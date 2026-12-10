@@ -10,8 +10,9 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%20%2B%20WSL-0078D6?logo=windows&logoColor=white)
 ![Playwright](https://img.shields.io/badge/LMS-Playwright-2EAD33?logo=playwright&logoColor=white)
 ![Gmail API](https://img.shields.io/badge/Gmail%20API-read--only-EA4335?logo=gmail&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
 
-[Tính năng](#tính-năng) · [Cài đặt](#cài-đặt) · [Thiết lập](#thiết-lập-lần-đầu) · [Sử dụng](#sử-dụng) · [Cấu hình](#cấu-hình) · [Xử lý sự cố](#xử-lý-sự-cố) · [Đóng góp](#đóng-góp)
+[Tính năng](#tính-năng) · [Cài đặt](#cài-đặt) · [Thiết lập](#thiết-lập-lần-đầu) · [Sử dụng](#sử-dụng) · [Cấu hình](#cấu-hình) · [Xử lý sự cố](#xử-lý-sự-cố) · [Chia sẻ cho bạn bè](#chia-sẻ-app-cho-bạn-bè) · [Đóng góp](#đóng-góp)
 
 </div>
 
@@ -103,12 +104,32 @@ courses:
 
 ### 4. Gmail (mail trường và Gmail cá nhân)
 
-Tool đọc mail qua Gmail API với quyền **chỉ đọc** (`gmail.readonly`) và không lưu mật khẩu Google. Bạn cần tạo một OAuth client (miễn phí, làm một lần):
+Tool đọc mail qua Gmail API với quyền **chỉ đọc** (`gmail.readonly`) và không lưu mật khẩu Google. Tool cần một file OAuth client (`google_client_secret.json`). Có hai cách để có file này:
+
+#### Cách A: nhận file từ người chia sẻ (bạn bè)
+
+Nếu một người bạn đã chia sẻ app cho bạn, họ sẽ **gửi riêng** cho bạn file `google_client_secret.json` (qua Zalo, Drive…) và thêm Gmail của bạn vào danh sách được dùng.
+
+1. Copy file vào WSL:
+   ```bash
+   mkdir -p ~/.config/bk-deadline-planner
+   cp /mnt/c/Users/<tên-bạn>/Downloads/google_client_secret.json ~/.config/bk-deadline-planner/
+   chmod 600 ~/.config/bk-deadline-planner/google_client_secret.json
+   ```
+2. Làm tiếp bước **Cấp quyền** ở cuối mục này.
+3. Lúc cấp quyền, Google hiện cảnh báo *"Google hasn't verified this app"*. Đây là bình thường với app chưa qua xác minh của Google: bấm **Advanced → Go to BK-DeadlinePlanner (unsafe)**. App chỉ xin quyền **đọc** Gmail, xem [Privacy Policy](https://tom1az.github.io/BK-DeadlinePlanner/privacy.html).
+
+> [!IMPORTANT]
+> Không đăng file `google_client_secret.json` lên mạng hay commit vào git. File chỉ dành cho người được chia sẻ.
+
+#### Cách B: tự tạo OAuth client của riêng bạn
+
+Không phụ thuộc vào ai, không giới hạn số người dùng. Miễn phí, làm một lần khoảng 10 phút:
 
 1. Vào [Google Cloud Console](https://console.cloud.google.com), tạo project mới (ví dụ `BK-DeadlinePlanner`).
 2. **APIs & Services → Library**, bật **Gmail API**.
 3. **Google Auth Platform**:
-   - **Branding:** điền tên app, email hỗ trợ, link homepage và privacy policy. Repo có sẵn 2 trang mẫu [`index.html`](index.html) và [`privacy.html`](privacy.html) ở thư mục gốc để đăng lên GitHub Pages.
+   - **Branding:** điền tên app, email hỗ trợ, link homepage, privacy policy và terms of service. Repo có sẵn [`index.html`](index.html), [`privacy.html`](privacy.html) và [`terms.html`](terms.html) ở thư mục gốc để đăng lên GitHub Pages.
    - **Audience:** chọn **External**, rồi bấm **Publish app** để chuyển sang *In production*. Nếu để *Testing* thì token hết hạn sau 7 ngày. App chưa được Google xác minh vẫn dùng được (tối đa 100 người): lúc cấp quyền sẽ có cảnh báo, bấm *Advanced → Go to BK-DeadlinePlanner (unsafe)*.
 4. **Clients → + Create client** (giao diện cũ: *Credentials → Create credentials → OAuth client ID*), loại **Desktop app** → **Create** → **Download JSON**.
 5. Copy file đó vào WSL:
@@ -117,9 +138,11 @@ Tool đọc mail qua Gmail API với quyền **chỉ đọc** (`gmail.readonly`)
    cp /mnt/c/Users/<tên-bạn>/Downloads/client_secret_*.json ~/.config/bk-deadline-planner/google_client_secret.json
    chmod 600 ~/.config/bk-deadline-planner/google_client_secret.json
    ```
-6. Cấp quyền cho từng hộp thư:
-   - **UI:** tab *Tài khoản → Hộp thư*: sửa tên và email, bấm **Lưu**, rồi **Cấp quyền** ở từng dòng và đăng nhập **đúng tài khoản** đó.
-   - **CLI:** sửa `mail.accounts` trong `config.yaml`, rồi `./bk auth-gmail "Mail trường"` và `./bk auth-gmail "Gmail cá nhân"`.
+
+#### Cấp quyền cho từng hộp thư
+
+- **UI:** tab *Tài khoản → Hộp thư*: sửa tên và email, bấm **Lưu**, rồi **Cấp quyền** ở từng dòng và đăng nhập **đúng tài khoản** đó.
+- **CLI:** sửa `mail.accounts` trong `config.yaml`, rồi `./bk auth-gmail "Mail trường"` và `./bk auth-gmail "Gmail cá nhân"`.
 
 > [!NOTE]
 > **Mail trường báo "app bị chặn bởi quản trị viên"?** Google Workspace của trường không cho ứng dụng bên ngoài truy cập. Có hai cách:
@@ -274,11 +297,30 @@ bk_deadline_planner/
 ├── config.py, state.py
 └── templates/      # dashboard.html.j2, ui.html
 assets/             # logo, favicon, icon Desktop
-index.html, privacy.html  # homepage + privacy policy (GitHub Pages) cho màn hình OAuth của Google
+index.html, privacy.html, terms.html  # trang GitHub Pages cho màn hình xin quyền của Google
+LICENSE, SECURITY.md
 scripts/            # install_task.sh/.ps1 (lịch chạy), install_shortcut.sh (icon Desktop)
 run.sh              # entry point cho Task Scheduler
 bk                  # wrapper: ./bk <lệnh>
 ```
+
+## Chia sẻ app cho bạn bè
+
+Dành cho người đã làm **Cách B** và muốn cho bạn bè dùng chung OAuth client của mình (để họ dùng **Cách A**):
+
+1. **Giữ app ở trạng thái *In production*** (Google Auth Platform → *Audience*). Không cần gửi Google xác minh: app chưa xác minh vẫn dùng được, nhưng **tối đa 100 người dùng trong suốt vòng đời app** (người đã dùng rồi thì vẫn tính dù sau đó thu hồi quyền).
+2. **Gửi riêng** file `google_client_secret.json` cho từng người (Zalo, Drive chia sẻ riêng…). **Không** đăng công khai, không commit vào repo. Repo đã chặn sẵn tên file này trong `.gitignore`.
+3. Gửi họ link repo và nhắc làm theo **Cách A** ở bước 4.
+4. Đăng `index.html`, `privacy.html`, `terms.html` lên GitHub Pages và điền đủ link vào *Branding* (ví dụ của repo này: `https://tom1az.github.io/BK-DeadlinePlanner/`, `/privacy.html`, `/terms.html`), để màn hình xin quyền hiện đúng tên app và chính sách.
+
+**Theo dõi và thu hồi:**
+- Số người dùng xem ở *Audience → OAuth user cap*.
+- Lỡ để lộ file: vào *Clients*, chọn client → **Reset secret** (hoặc tạo client mới), rồi gửi file mới cho những người đang dùng. File cũ sẽ hết tác dụng.
+
+> [!NOTE]
+> Vì sao không gửi Google xác minh? Quyền `gmail.readonly` thuộc nhóm *restricted*: muốn xác minh phải có domain riêng, video demo và có thể phải qua đánh giá bảo mật bên thứ ba có phí, làm lại hằng năm. Với nhóm nhỏ dưới 100 người thì không cần.
+>
+> Mail trường có thể bị admin chặn với app chưa xác minh: xem ghi chú ở bước 4.
 
 ## Đóng góp
 
@@ -290,6 +332,11 @@ Mọi đóng góp đều được hoan nghênh: báo lỗi, đề xuất tính n
 
 Khi báo lỗi, hãy gửi kèm đoạn log liên quan trong `logs/bk-deadline-planner.log`, và **xoá thông tin cá nhân** (MSSV, email, tên môn…) trước khi gửi.
 
-## Lưu ý
+Phát hiện lỗ hổng bảo mật? Đừng mở issue công khai, hãy báo riêng theo [SECURITY.md](SECURITY.md).
 
-BK-DeadlinePlanner là dự án cá nhân của sinh viên, **không phải sản phẩm chính thức** của Trường Đại học Bách khoa – ĐHQG-HCM. Tool chỉ đọc dữ liệu của chính tài khoản bạn, với tần suất thấp (3 lần/ngày). Hãy dùng có trách nhiệm.
+## Chính sách và giấy phép
+
+- [Trang chủ](https://tom1az.github.io/BK-DeadlinePlanner/) · [Privacy Policy](https://tom1az.github.io/BK-DeadlinePlanner/privacy.html) · [Terms of Service](https://tom1az.github.io/BK-DeadlinePlanner/terms.html) · [Chính sách bảo mật](SECURITY.md)
+- Mã nguồn phát hành theo [giấy phép MIT](LICENSE).
+
+BK-DeadlinePlanner là dự án mã nguồn mở của sinh viên, **không phải sản phẩm chính thức** của Trường Đại học Bách khoa – ĐHQG-HCM hay của Google. Tool chỉ đọc dữ liệu của chính tài khoản bạn, với tần suất thấp (3 lần/ngày). Hãy dùng có trách nhiệm và luôn kiểm tra lại deadline trên LMS chính thức.
