@@ -45,3 +45,40 @@ courses:
   #   name: Đồ án tổng hợp
   #   mode: group
   #   submitter: "Trần Thị B"
+
+# Sync open deadlines to Google Calendar (enable via ./bk auth-calendar or the Tài khoản tab).
+# Needs the Google Calendar API enabled in the same Google Cloud project as google_client_secret.json.
+gcal:
+  enabled: false
+  email: ban@gmail.com           # optional: pre-selects the account on Google's login screen
+  calendar_id: primary
+  duration_minutes: 30           # event block that ends at the due time
+  reminders_minutes: [1440, 120] # popup reminders: 1 day and 2 hours before
+
+# Hôm nay / Lịch screens. Types are guessed from the event title: "[CK] CO3001 - ..." = exam,
+# "CO3093 - ..." = class, "Ôn: ..." = study, anything else = personal. Add words here to force a type.
+agenda:
+  calendars: [primary]           # add calendar ids (Google Calendar > Settings > Integrate calendar)
+  keywords:
+    exam: []
+    class: []                    # e.g. ["Lý thuyết", "Thí nghiệm"]
+    study: []
+    personal: []
+
+# Tài liệu screen. LMS documents and Documents/HK2xx are always included; add other folders here or on the screen.
+docs:
+  auto_folders: true             # new semester on LMS: create Documents/HK2xx with a folder per course
+  semester_root: ""              # empty = your Windows Documents folder
+  local_folders: []              # e.g. ['C:\Users\ban\Documents\DaiHoc']
+
+# Mail agent: Claude reads each new teacher mail and acts on it (moves an LMS deadline, adds a
+# deadline / class session that is only announced by mail) and writes a one-line summary.
+# Every action must quote the mail word for word. Moving a deadline LATER, or anything below
+# auto_apply_confidence, waits for "Duyệt" on the dashboard; applied actions can be undone.
+# Needs ANTHROPIC_API_KEY in .env (or `ant auth login`). Mail text is sent to the Claude API.
+agent:
+  enabled: false
+  model: claude-opus-5-5
+  effort: medium                 # low | medium | high
+  auto_apply_confidence: 0.85
+  max_turns: 6

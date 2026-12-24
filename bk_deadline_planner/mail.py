@@ -1,7 +1,9 @@
 """Read recent mail from the school domain (Gmail API or IMAP) and flag teacher senders."""
 from __future__ import annotations
 
+import base64
 import email.utils
+import html
 import imaplib
 import logging
 import os
@@ -26,6 +28,49 @@ class MailError(RuntimeError):
 def _token_path(account: dict) -> Path:
     key = account.get("token_file") or re.sub(r"\W+", "_", account["name"]).strip("_").lower()
     return TOKEN_DIR / f"{key}.json"
+
+
+# ---------------------------------------------------------------- body text
+def html_to_text(s: str) -> str:
+    s = re.sub(r"(?is)<(script|style).*?</\1>", " ", s)
+    s = re.sub(r"(?i)<br\s*/?>|</(p|div|li|tr|h\d)>", "\n", s)
+    s = html.unescape(re.sub(r"<[^>]+>", "", s)).replace("\xa0", " ")
+    lines = [re.sub(r"[ \t]+", " ", ln).strip() for ln in s.splitlines()]
+    return "\n".join(ln for ln in lines if ln)
+
+
+def _walk(part: dict):
+    yield part
+    for p in part.get("parts") or []:
+        yield from _walk(p)
+
+
+def _b64(data: str) -> str:
+    return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode("utf-8", errors="replace")
+
+
+def gmail_body_text(payload: dict) -> str:
+    """Text of a Gmail API `payload` (format=full): the text/plain part, else the HTML part as text."""
+    parts = [p for p in _walk(payload) if not p.get("filename") and (p.get("body") or {}).get("data")]
+    for mime in ("text/plain", "text/html"):
+        p = next((p for p in parts if p.get("mimeType") == mime), None)
+        if p:
+            raw = _b64(p["body"]["data"])
+            return (raw if mime == "text/plain" else html_to_text(raw)).strip()
+    return ""
+
+
+def email_body_text(msg) -> str:
+    """Same for an email.message.Message (IMAP)."""
+    found = {}
+    for part in msg.walk():
+        ctype = part.get_content_type()
+        if ctype in ("text/plain", "text/html") and not part.get_filename() and ctype not in found:
+            payload = part.get_payload(decode=True) or b""
+            found[ctype] = payload.decode(part.get_content_charset() or "utf-8", errors="replace")
+    if "text/plain" in found:
+        return found["text/plain"].strip()
+    return html_to_text(found.get("text/html", "")).strip()
 
 
 # ---------------------------------------------------------------- Gmail API
@@ -88,12 +133,11 @@ def _gmail_fetch(account: dict, query: str, max_results: int = 40) -> list[dict]
     resp = svc.users().messages().list(userId="me", q=query, maxResults=max_results).execute()
     out = []
     for m in resp.get("messages", []):
-        msg = svc.users().messages().get(
-            userId="me", id=m["id"], format="metadata", metadataHeaders=["From", "Subject", "Date"]
-        ).execute()
+        msg = svc.users().messages().get(userId="me", id=m["id"], format="full").execute()
         h = {x["name"].lower(): x["value"] for x in msg.get("payload", {}).get("headers", [])}
         name, addr = email.utils.parseaddr(h.get("from", ""))
         out.append({
+            "id": msg["id"], "body": gmail_body_text(msg.get("payload", {})),
             "account": account["name"], "account_email": me,
             "from_name": name, "from_email": addr.lower(),
             "subject": h.get("subject", "(không tiêu đề)"),
@@ -124,16 +168,18 @@ def _imap_fetch(account: dict, domain: str, days: int) -> list[dict]:
             typ, data = M.search(None, f'(FROM "{domain}" SINCE {since})')
         ids = data[0].split()[-40:]
         for i in reversed(ids):
-            typ, d = M.fetch(i, "(FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])")
+            typ, d = M.fetch(i, "(FLAGS BODY.PEEK[])")
             meta, raw = d[0][0].decode(errors="ignore"), d[0][1]
             msg = email.message_from_bytes(raw)
             name, addr = email.utils.parseaddr(str(make_header(decode_header(msg.get("From", "")))))
             date = email.utils.parsedate_to_datetime(msg.get("Date")) if msg.get("Date") else None
             out.append({
+                "id": (msg.get("Message-ID") or "").strip() or f"imap:{user}:{i.decode()}",
+                "body": email_body_text(msg),
                 "account": account["name"], "account_email": user,
                 "from_name": name, "from_email": addr.lower(),
                 "subject": str(make_header(decode_header(msg.get("Subject", "(không tiêu đề)")))),
-                "snippet": "", "ts": int(date.timestamp()) if date else 0,
+                "snippet": " ".join(email_body_text(msg).split())[:200], "ts": int(date.timestamp()) if date else 0,
                 "unread": "\\Seen" not in meta,
                 "url": f"https://mail.google.com/mail/?authuser={user}#inbox" if "gmail" in host else "",
             })

@@ -6,6 +6,7 @@ behaves exactly like the CLI.
 """
 from __future__ import annotations
 
+import datetime as dt
 import errno
 import json
 import os
@@ -16,6 +17,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from .config import PROJECT_DIR, load_config
 from .lms import SESSION_PATH
@@ -107,15 +109,31 @@ def task_status() -> dict:
     script = ("$t = Get-ScheduledTask -TaskName 'BK-DeadlinePlanner' -ErrorAction SilentlyContinue; "
               "if ($t) { $i = $t | Get-ScheduledTaskInfo; "
               "@{installed=$true; state=\"$($t.State)\"; next=$i.NextRunTime.ToString('HH:mm dd/MM/yyyy'); "
-              "last=$i.LastRunTime.ToString('HH:mm dd/MM/yyyy'); result=$i.LastTaskResult; "
+              "command=\"$($t.Actions.Arguments)\"; last=$i.LastRunTime.ToString('HH:mm dd/MM/yyyy'); result=$i.LastTaskResult; "
               "times=@($t.Triggers | ForEach-Object { ([datetime]$_.StartBoundary).ToString('HH:mm') })} "
               "| ConvertTo-Json -Compress } else { '{\"installed\":false}' }")
     try:
         r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
                            cwd="/mnt/c", capture_output=True, text=True, timeout=20)
-        return json.loads(r.stdout.strip() or '{"installed":false}')
+        t = json.loads(r.stdout.strip() or '{"installed":false}')
+        # Registered from a folder that has since been moved or renamed: every run fails without a word.
+        t["moved"] = bool(t.get("installed")) and f"{PROJECT_DIR / 'run.sh'}'" not in t.pop("command", "")
+        return t
     except Exception as e:  # noqa: BLE001
         return {"installed": False, "error": str(e)}
+
+
+def _gcal_authorized() -> bool:
+    from .gcal import authorized
+    return authorized()
+
+
+def _gcal_last(last: dict | None) -> dict | None:
+    if not last or last.get("ok"):
+        return last
+    from . import gcal
+    text = str(last.get("error", ""))
+    return {**last, "error": gcal.explain(RuntimeError(text))["msg"] if "HttpError" in text else text.split("\n")[0][:300]}
 
 
 def status() -> dict:
@@ -145,6 +163,8 @@ def status() -> dict:
         "courses": courses,
         "mail": {"client_secret": CLIENT_SECRET.exists(), "client_secret_path": str(CLIENT_SECRET),
                  "accounts": accounts},
+        "gcal": {"enabled": bool(cfg.gcal.get("enabled")), "authorized": _gcal_authorized(),
+                 "last": _gcal_last(st.data.get("gcal_last"))},
         "dashboard": dash.exists(),
         "dashboard_mtime": int(dash.stat().st_mtime) if dash.exists() else None,
         "output": cfg.output,
@@ -206,6 +226,57 @@ def save_assignment(body: dict) -> str:
     return msg
 
 
+def save_mail_action(body: dict) -> str:
+    """Approve / reject / revert an action the mail agent proposed, then re-render the dashboard."""
+    from .mail_agent import decide
+    st = State()
+    msg = decide(st.data.setdefault("mail_agent", {}), str(body.get("id", "")), str(body.get("decision", "")))
+    st.save()
+    from . import cli
+    cli.rerender_cached()
+    return msg
+
+
+def get_agenda(query: str) -> dict:
+    from .agenda import TZ, agenda
+    q = {k: v[0] for k, v in parse_qs(query).items()}
+    start = dt.date.fromisoformat(q["start"]) if q.get("start") else dt.datetime.now(TZ).date()
+    return {"ok": True, **agenda(load_config(), State(), start, int(q.get("days", 1)))}
+
+
+def save_hold(body: dict) -> str:
+    """Block study time on Google Calendar, or remove a block made here."""
+    from . import agenda, gcal
+    try:
+        if body.get("delete"):
+            gcal.delete_hold(str(body["delete"]))
+            return "Đã bỏ giữ giờ"
+        return agenda.hold(str(body.get("title", "")), int(body["start"]), int(body["end"]))
+    except (ValueError, gcal.CalendarError):
+        raise
+    except Exception as e:  # noqa: BLE001 - Google API errors are unreadable as they are
+        raise RuntimeError(gcal.explain(e)["msg"]) from e
+
+
+def semester_action(body: dict) -> str:
+    """Create course folders, open one, or switch automatic creation on/off."""
+    from . import docs, semesters
+    cfg, st = load_config(), State()
+    raw = (st.data.get("lms_snapshot") or {}).get("courses", [])
+    action, hk = body.get("action"), str(body.get("hk", ""))
+    if action == "auto":
+        cfg.docs["auto_folders"] = bool(body.get("enabled"))
+        cfg.save(docs=True)
+        return "Đã bật tự tạo thư mục" if cfg.docs["auto_folders"] else "Đã tắt tự tạo thư mục"
+    if action == "open":
+        return semesters.open_folder(cfg, raw, hk, str(body.get("code", "")))
+    if action == "create":
+        made = semesters.create(cfg, raw, hk, [str(body["code"])] if body.get("code") else None)
+        docs.refresh(cfg, st, "local")
+        return f"Đã tạo {len(made)} thư mục trong {hk}" if made else "Môn đã có thư mục"
+    raise ValueError("Thao tác không hợp lệ")
+
+
 def save_accounts(payload: list[dict]) -> None:
     cfg = load_config()
     old = {a["name"]: a for a in cfg.mail.get("accounts") or []}
@@ -249,7 +320,7 @@ class Handler(BaseHTTPRequestHandler):
         LAST_SEEN = time.time()
         path = self.path.split("?")[0]
         if path == "/api/ping":
-            return self._json({"ok": True})
+            return self._json({"ok": True, "version": VERSION})
         if path == "/":
             return self._send(200, UI_HTML.read_bytes(), "text/html; charset=utf-8")
         if path in ("/favicon.png", "/favicon.ico") and FAVICON.exists():
@@ -262,6 +333,33 @@ class Handler(BaseHTTPRequestHandler):
                                    "Chưa có dashboard. Bấm <b>Cập nhật ngay</b>.</p>".encode(), "text/html; charset=utf-8")
         if path == "/api/status":
             return self._json(status())
+        if path == "/api/agenda":
+            try:
+                return self._json(get_agenda(urlparse(self.path).query))
+            except ValueError:
+                return self._json({"ok": False, "msg": "Ngày không hợp lệ"}, 400)
+        if path == "/api/docs":
+            from .docs import overview
+            return self._json({"ok": True, **overview(load_config(), State())})
+        if path == "/api/registered":
+            from . import mybk
+            try:
+                return self._json({"ok": True, "count": len(mybk.PORTAL.registered(load_config()))})
+            except Exception as e:  # noqa: BLE001
+                return self._json({"ok": False, "msg": str(e).splitlines()[0][:300]}, 500)
+        if path == "/api/classes":
+            from . import mybk
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                return self._json({"ok": True, **mybk.lookup(load_config(), q)})
+            except Exception as e:  # noqa: BLE001 - sign-in, network or page changes: say it on the screen
+                return self._json({"ok": False, "msg": str(e).splitlines()[0][:300]}, 500)
+        if path == "/api/timetable":
+            from . import timetable
+            try:
+                return self._json({"ok": True, **timetable.overview()})
+            except ValueError as e:
+                return self._json({"ok": False, "msg": f"Lỗi: {e}"}, 500)
         if path == "/api/job":
             return self._json(JOB.to_dict() if JOB else None)
         if path == "/api/task":
@@ -279,6 +377,11 @@ class Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n) or b"{}")
         path = self.path
         try:
+            if path == "/api/quit":        # from a newer copy of the app that wants this port
+                if _busy():
+                    return self._json({"ok": False, "msg": "App đang bận"}, 409)
+                threading.Thread(target=self.server.shutdown, daemon=True).start()
+                return self._json({"ok": True})
             if path == "/api/run":
                 ok, msg = start_job("Cập nhật dashboard", "run", "--no-open")
             elif path == "/api/check-lms":
@@ -289,6 +392,15 @@ class Handler(BaseHTTPRequestHandler):
                 ok, msg = start_job("Thử thông báo", "test-notify")
             elif path == "/api/gmail-auth":
                 ok, msg = start_job(f"Cấp quyền Gmail: {body['name']}", "auth-gmail", body["name"])
+            elif path == "/api/calendar-auth":
+                ok, msg = start_job("Cấp quyền Google Calendar", "auth-calendar")
+            elif path == "/api/calendar-sync":
+                ok, msg = start_job("Đồng bộ Google Calendar", "sync-calendar")
+            elif path == "/api/calendar-toggle":
+                cfg = load_config()
+                cfg.gcal["enabled"] = bool(body.get("enabled"))
+                cfg.save(gcal=True)
+                ok, msg = True, "Đã bật tự đồng bộ Calendar" if cfg.gcal["enabled"] else "Đã tắt tự đồng bộ Calendar"
             elif path == "/api/task-install":
                 ok, msg = start_shell_job("Đăng ký lịch chạy", [str(PROJECT_DIR / "scripts" / "install_task.sh")])
             elif path == "/api/task-uninstall":
@@ -306,6 +418,36 @@ class Handler(BaseHTTPRequestHandler):
                 ok, msg = True, "Đã lưu phân loại môn"
             elif path == "/api/assignment":
                 ok, msg = True, save_assignment(body)
+            elif path == "/api/mail-action":
+                ok, msg = True, save_mail_action(body)
+            elif path == "/api/hold":
+                ok, msg = True, save_hold(body)
+            elif path == "/api/docs-scan":
+                args = ["--source", body["source"]] if body.get("source") in ("lms", "local") else []
+                ok, msg = start_job("Quét tài liệu", "docs", *args)
+            elif path == "/api/docs-folders":
+                from .docs import save_folders
+                ok, msg = True, save_folders(load_config(), body.get("folders"))
+            elif path == "/api/docs-open":
+                from .docs import open_local
+                ok, msg = True, open_local(str(body.get("id", "")), load_config())
+            elif path == "/api/semester":
+                ok, msg = True, semester_action(body)
+            elif path == "/api/register-review":
+                from . import mybk
+                return self._json({"ok": True, **mybk.review_draft(load_config())})
+            elif path == "/api/register-submit":       # registers for real; the token comes from the review on screen
+                from . import mybk
+                return self._json({"ok": True, "items": mybk.PORTAL.submit(load_config(), str(body.get("token", "")))})
+            elif path == "/api/timetable":
+                from . import timetable
+                if body.get("action") == "add_class":
+                    from . import mybk
+                    ok, msg = True, mybk.add_to_draft(load_config(), str(body.get("id", "")), str(body.get("group", "")))
+                elif body.get("action") == "week1":
+                    ok, msg = True, timetable.set_week1(str(body.get("date", "")))
+                else:
+                    ok, msg = True, timetable.change(body)
             elif path == "/api/accounts":
                 save_accounts(body["accounts"])
                 ok, msg = True, "Đã lưu danh sách hộp thư"
@@ -316,11 +458,42 @@ class Handler(BaseHTTPRequestHandler):
         self._json({"ok": ok, "msg": msg})
 
 
+def _code_version() -> int:
+    return max(p.stat().st_mtime_ns for p in Path(__file__).parent.glob("*.py"))
+
+
+VERSION = _code_version()      # of the code this process is running
+
+
+def _busy() -> bool:
+    from . import mybk
+    return (JOB is not None and JOB.returncode is None) or mybk.PORTAL.lock.locked()
+
+
+def _replace_old(url: str, port: int) -> ThreadingHTTPServer | None:
+    """A server left running from before a code change has a new screen but old functions. Ask it to stop and
+    take its port. None when it runs the same code, is busy, or does not stop."""
+    try:
+        with urllib.request.urlopen(url + "api/ping", timeout=3) as r:
+            if json.loads(r.read()).get("version") == VERSION:
+                return None
+        req = urllib.request.Request(url + "api/quit", data=b"{}", headers={"X-BK": "1", "Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=3):
+            pass
+    except (OSError, ValueError):
+        return None
+    for _ in range(50):
+        try:
+            return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+        except OSError:
+            time.sleep(0.1)
+    return None
+
+
 def _idle_watchdog(srv: ThreadingHTTPServer) -> None:
     while True:
         time.sleep(30)
-        busy = JOB is not None and JOB.returncode is None
-        if not busy and time.time() - LAST_SEEN > IDLE_EXIT:
+        if not _busy() and time.time() - LAST_SEEN > IDLE_EXIT:
             srv.shutdown()
             return
 
@@ -334,6 +507,8 @@ def serve(port: int = 8765, open_browser: bool = True, background: bool = False)
     except OSError as e:
         if e.errno != errno.EADDRINUSE:
             raise
+        srv = _replace_old(url, port)
+    if srv is None:
         # Already running (e.g. the Desktop shortcut was clicked twice): just open it.
         try:
             with urllib.request.urlopen(url + "api/ping", timeout=3):

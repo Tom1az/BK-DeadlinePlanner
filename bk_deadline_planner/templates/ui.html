@@ -3,40 +3,108 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BK-DeadlinePlanner</title>
+<title>BK Study Hub</title>
 <link rel="icon" type="image/png" href="/favicon.png">
 <style>
+  [hidden] { display: none !important; }
   :root {
-    --bg: #f5f5f4; --panel: #fff; --ink: #1a1a1a; --ink-2: #5c5c5c; --ink-3: #8f8f8f;
-    --line: #e2e2e0; --line-2: #cfcfcc; --accent: #1a1a1a; --ok: #1f7a35; --bad: #b3261e; --warn: #8a5a00;
-    --hover: #f0f0ee;
+    color-scheme: light dark;
+    --bg: #f4f6fb; --panel: #fff; --ink: #16203a; --ink-2: #55607a; --ink-3: #66718b;
+    --line: #dce2ee; --line-2: #b9c4db; --accent: #1d4ed8; --on-accent: #fff; --ok: #1f7a35; --bad: #b3261e; --warn: #8a5a00;
+    --hover: #eaeefa; --side: #0b2a7a; --title: #0b2a7a;
+    --class-bg: #dce6ff; --class-ink: #12307f; --exam-bg: #0b2a7a; --exam-ink: #fff; --dl-bg: #ffe3cc; --dl-ink: #8a3206;
+    --study-bg: #d7efe6; --study-ink: #12503b; --own-bg: #e3e8ef; --own-ink: #2f3a50;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #121212; --panel: #1b1b1b; --ink: #ededed; --ink-2: #b0b0b0; --ink-3: #7a7a7a;
-            --line: #2c2c2c; --line-2: #3d3d3d; --accent: #ededed; --ok: #5cc46f; --bad: #ff7b72; --warn: #e3b341;
-            --hover: #242424; }
+    :root { --bg: #0f1420; --panel: #182033; --ink: #e8ecf6; --ink-2: #aeb8cf; --ink-3: #94a0ba;
+            --line: #2a3450; --line-2: #42507a; --accent: #8fb0ff; --on-accent: #0d1630; --ok: #5cc46f; --bad: #ff8a80; --warn: #e3b341;
+            --hover: #222c45; --side: #0a1838; --title: #c9d8ff;
+            --class-bg: #243a75; --class-ink: #dce6ff; --exam-bg: #dce6ff; --exam-ink: #0b2a7a; --dl-bg: #5c2c10; --dl-ink: #ffdcc2;
+            --study-bg: #17483a; --study-ink: #cdf0e2; --own-bg: #33405c; --own-ink: #e3e8ef; }
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
-         display: grid; grid-template-rows: auto 1fr; }
+         display: grid; grid-template-columns: 216px minmax(0, 1fr); }
   button, input, select { font: inherit; color: inherit; }
+  a { color: var(--accent); }
 
-  /* top bar */
-  .top { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel);
-         border-bottom: 1px solid var(--line); }
-  .top .brand { font-weight: 650; display: inline-flex; align-items: center; gap: 8px; }
-  .top .brand img { width: 22px; height: 22px; }
-  .top nav { display: flex; gap: 2px; }
-  .top nav button { border: 0; background: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; color: var(--ink-2); }
-  .top nav button:hover { background: var(--hover); }
-  .top nav button.on { background: var(--hover); color: var(--ink); font-weight: 600; }
-  .top .right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
-  .top .last { color: var(--ink-3); font-size: 12px; }
+  /* sidebar */
+  .top { display: flex; flex-direction: column; gap: 20px; padding: 20px 12px; background: var(--side); color: #fff; overflow: auto; }
+  .top .brand { font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 10px; padding: 0 10px; }
+  .top .brand img { width: 26px; height: 26px; }
+  .top nav { display: flex; flex-direction: column; gap: 2px; }
+  .top nav button { border: 0; background: none; min-height: 40px; padding: 0 12px; border-radius: 8px; cursor: pointer; color: #dce6ff; text-align: left; font-weight: 600; }
+  .top nav button:hover { background: rgba(255,255,255,.12); }
+  .top nav button.on { background: #fff; color: #0b2a7a; }
+  .top nav hr { width: 100%; border: 0; border-top: 1px solid rgba(255,255,255,.2); margin: 8px 0; }
+  .top .right { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 10px; }
+  .top .last { color: #c9d6ff; font-size: 12px; }
+  .top .btn.primary { background: #fff; color: #0b2a7a; border-color: #fff; min-height: 40px; font-weight: 600; }
+  :focus-visible { outline: 3px solid #f97316; outline-offset: 1px; }
+
+  /* Hôm nay + Lịch */
+  .head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .head h1 { margin: 0; font-size: 26px; line-height: 1.25; color: var(--title); } .head p { margin: 2px 0 0; color: var(--ink-2); }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cols { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .cols > :first-child { flex: 3 1 420px; min-width: 0; } .cols > :last-child { flex: 2 1 280px; min-width: 0; }
+  .slot { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; margin-bottom: 8px; }
+  .slot time { padding-top: 11px; font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .slot .box { border-radius: 10px; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; }
+  .slot .box b, .line b { display: block; overflow-wrap: anywhere; } .slot.past { opacity: .6; }
+  .slot .box a { color: inherit; font-weight: 600; } .slot .box small, .line small { font-size: 13px; }
+  .k-class { background: var(--class-bg); color: var(--class-ink); } .k-exam { background: var(--exam-bg); color: var(--exam-ink); }
+  .k-deadline { background: var(--dl-bg); color: var(--dl-ink); } .k-study { background: var(--study-bg); color: var(--study-ink); }
+  .k-personal { background: var(--own-bg); color: var(--own-ink); } .k-free { border: 1px dashed var(--line-2); }
+  .line { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .line:last-child { border-bottom: 0; } .line > div { min-width: 0; } .line small { color: var(--ink-2); } .line a { color: inherit; }
+  .line .left { white-space: nowrap; font-weight: 700; font-size: 13px; } .hot { color: var(--bad); } .soon { color: var(--warn); }
+  .notice { background: var(--dl-bg); color: var(--dl-ink); border-radius: 10px; padding: 11px 14px; margin-bottom: 16px; } .notice a { color: inherit; font-weight: 700; }
+  #p-week { max-width: 1400px; }
+  .chip { min-height: 36px; padding: 0 14px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; font-weight: 600; }
+  .chip[aria-pressed=false] { background: var(--panel); color: var(--ink-2); border-color: var(--line-2); text-decoration: line-through; }
+  .week { overflow-x: auto; } .week > div { min-width: 820px; }
+  .wrow { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); }
+  .wrow .dh { padding: 9px 4px; text-align: center; font-weight: 700; border-bottom: 1px solid var(--line); } .wrow .dh.now { background: var(--accent); color: var(--on-accent); }
+  .wday { position: relative; border-left: 1px solid var(--line); background: repeating-linear-gradient(to bottom, transparent 0 43px, var(--line) 43px 44px); }
+  .wrow.alld > div { padding: 2px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+  .ev { border: 2px solid var(--panel); border-radius: 8px; padding: 3px 6px; text-align: left; font-size: 12px; line-height: 1.3; cursor: pointer; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start; overflow-wrap: anywhere; }
+  .wday .ev { position: absolute; } .alld .ev { width: 100%; } .ev.sel { border-color: #f97316; }
+  .hr { position: absolute; right: 7px; font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .nowline { position: absolute; left: 0; right: 0; border-top: 2px solid var(--bad); z-index: 2; pointer-events: none; }
+  #weekSel { position: sticky; bottom: 12px; z-index: 3; box-shadow: 0 4px 18px rgba(0,0,0,.16); margin: 16px 0 0; padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; }
+  .find { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
+  .find > div { flex: 0 1 260px; } .find > .q { flex: 1 1 280px; } .find label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .find input, .find select { min-height: 40px; }
+  .src { min-height: 40px; } .src[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .docs { overflow-x: auto; margin: 0; } .docs table { min-width: 620px; } .docs td { vertical-align: top; overflow-wrap: anywhere; } .docs td:last-child { white-space: nowrap; }
+  .docs .open { background: none; border: 0; padding: 0; font-weight: 600; text-align: left; color: var(--accent); text-decoration: underline; cursor: pointer; }
+  .docs a { font-weight: 600; } .docs small { display: block; color: var(--ink-2); } .new { color: var(--ok); font-weight: 700; font-size: 12px; }
+  .fold > summary { padding: 12px 16px; cursor: pointer; font-weight: 600; } .fold .part { padding: 14px 16px; border-top: 1px solid var(--line); }
+  .fold h3 { margin: 0 0 4px; font-size: 14px; } .frow { display: flex; gap: 8px; align-items: center; margin-top: 8px; } .frow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  #p-plan { max-width: 1400px; } #p-plan .cols > :first-child { flex: 2 1 340px; } #p-plan .cols > :last-child { flex: 3 1 480px; }
+  .pc { padding: 14px 0; border-bottom: 1px solid var(--line); } .pc:first-child { padding-top: 0; } .pc:last-child { border-bottom: 0; padding-bottom: 0; }
+  .pc .group { margin-top: 8px; align-items: stretch; } .pc .frow { margin-top: 0; }
+  .pick { border: 1px solid var(--line-2); background: var(--panel); border-radius: 8px; min-height: 44px; padding: 6px 12px; cursor: pointer; text-align: left; }
+  .pick b, .pick small { display: block; } .pick:hover { background: var(--hover); } .pick small { color: var(--ink-2); } .pick small.hit { color: var(--dl-ink); background: var(--dl-bg); border-radius: 4px; padding: 0 5px; margin-top: 3px; font-weight: 600; }
+  .pick[aria-pressed=true] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); } .pick[aria-pressed=true] small:not(.hit) { color: inherit; }
+  #regDlg { width: min(720px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--line-2); border-radius: 12px; background: var(--panel); color: var(--ink); padding: 22px 24px; }
+  #regDlg::backdrop { background: rgba(10,20,50,.5); } #regDlg h2 { margin: 0 0 10px; font-size: 20px; color: var(--title); } #regBtns { margin-top: 18px; justify-content: flex-end; } #regBtns .btn { min-height: 44px; }
+  .rs { font-weight: 600; } .rs.ok { color: var(--ok); } .rs.bad { color: var(--bad); } .rs.warn { color: var(--warn); }
+  .cls { border-top: 1px solid var(--line); } #clsList:not(:empty) { margin-top: 10px; }
+  .cls > button { width: 100%; background: none; border: 0; text-align: left; padding: 11px 4px; cursor: pointer; font-weight: 600; } .cls > button:hover { background: var(--hover); }
+  .cls > button small { font-weight: 400; color: var(--ink-3); } .cls .group { padding: 2px 4px 14px; align-items: stretch; } .pick small.full { color: var(--bad); font-weight: 600; } .pick[aria-pressed=true] small.full { color: inherit; }
+  #planGrid { overflow-x: auto; } #planGrid > div:first-child { min-width: 540px; } #planGrid .ev { cursor: default; } #planGrid .ev.k-deadline { border-color: var(--dl-ink); }
+  @media (max-width: 760px) {
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .top { gap: 8px; padding: 10px; } .top nav { flex-direction: row; overflow-x: auto; } .top nav button { flex: none; } .top nav hr { display: none; }
+    .top .right { flex-direction: row; align-items: center; justify-content: space-between; margin: 0; }
+  }
 
   .btn { border: 1px solid var(--line-2); background: var(--panel); padding: 6px 12px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
   .btn:hover { background: var(--hover); }
-  .btn.primary { background: var(--accent); color: var(--panel); border-color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
   .btn.primary:hover { opacity: .88; }
   .btn.danger { color: var(--bad); }
   .btn:disabled { opacity: .45; cursor: default; }
@@ -61,7 +129,7 @@
 
   .field { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: center; margin-bottom: 10px; max-width: 520px; }
   .field label { color: var(--ink-2); }
-  input[type=text], input[type=password], input[type=email], select {
+  input[type=text], input[type=password], input[type=email], input[type=date], select {
     border: 1px solid var(--line-2); background: var(--panel); border-radius: 6px; padding: 5px 9px; width: 100%; }
   input:disabled { opacity: .4; }
   input:focus, select:focus { outline: 2px solid var(--ink-3); outline-offset: -1px; }
@@ -81,7 +149,7 @@
   .seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; }
   .seg button { border: 0; background: var(--panel); padding: 4px 10px; cursor: pointer; color: var(--ink-2); font-size: 13px; }
   .seg button + button { border-left: 1px solid var(--line-2); }
-  .seg button.on { background: var(--accent); color: var(--panel); }
+  .seg button.on { background: var(--accent); color: var(--on-accent); }
   tr.sub td { background: var(--bg); padding: 6px 10px 6px 34px; font-size: 13px; }
   tr.sub select { width: auto; }
   .link { background: none; border: 0; color: var(--ink-2); cursor: pointer; text-decoration: underline; padding: 0; font-size: 13px; }
@@ -99,16 +167,21 @@
   #job header b { font-size: 13px; }
   #job header .x { margin-left: auto; }
   #job pre.log { border: 0; border-radius: 0 0 8px 8px; max-height: 240px; }
-  #toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: var(--accent); color: var(--panel);
+  #toast { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); background: var(--accent); color: var(--on-accent);
            padding: 7px 14px; border-radius: 6px; font-size: 13px; display: none; z-index: 20; }
   .empty { color: var(--ink-3); padding: 18px 16px; }
 </style>
 </head>
 <body>
 <div class="top">
-  <span class="brand"><img src="/favicon.png" alt="">BK-DeadlinePlanner</span>
+  <span class="brand"><img src="/favicon.png" alt="">BK Study Hub</span>
   <nav>
-    <button data-p="dash" class="on">Dashboard</button>
+    <button data-p="today" class="on" aria-current="page">Hôm nay</button>
+    <button data-p="week">Lịch</button>
+    <button data-p="dash">Deadline</button>
+    <button data-p="docs">Tài liệu</button>
+    <button data-p="plan">Đăng ký môn</button>
+    <hr>
     <button data-p="courses">Môn học</button>
     <button data-p="accounts">Tài khoản</button>
     <button data-p="schedule">Lịch chạy &amp; log</button>
@@ -120,8 +193,71 @@
 </div>
 
 <main>
+  <!-- TODAY -->
+  <section class="page on" id="p-today">
+    <div class="head"><div><h1 id="todayTitle">Hôm nay</h1><p id="todaySub"></p></div></div>
+    <div id="taskNotice"></div><div id="todayNotice"></div>
+    <div class="cols">
+      <div class="card"><header><h2>Lịch trong ngày</h2></header><div class="body" id="todayList">Đang tải…</div></div>
+      <div>
+        <div class="card" id="mailCard" hidden><header><h2>Mail cần bạn duyệt</h2></header><div class="body" id="mailList"></div></div>
+        <div class="card"><header><h2>Sắp đến hạn</h2></header><div class="body" id="dueList"></div></div>
+        <div class="card"><header><h2>Lịch thi sắp tới</h2></header><div class="body" id="examList"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- WEEK -->
+  <section class="page" id="p-week">
+    <div class="head">
+      <div><h1 id="weekTitle">Lịch</h1></div>
+      <div class="group"><button class="btn" id="weekPrev">Tuần trước</button><button class="btn" id="weekNow">Tuần này</button><button class="btn" id="weekNext">Tuần sau</button></div>
+    </div>
+    <div class="group" id="layers" role="group" aria-label="Loại lịch hiển thị" style="margin-bottom:14px"></div>
+    <div id="weekNotice"></div>
+    <div class="card week" style="margin:0"><div id="weekGrid"></div></div>
+    <div class="card" id="weekSel" aria-live="polite" hidden></div>
+  </section>
+
   <!-- DASHBOARD -->
-  <section class="page on" id="p-dash"><iframe id="dashFrame" src="/dashboard" title="Dashboard"></iframe></section>
+  <section class="page" id="p-dash"><iframe id="dashFrame" src="/dashboard" title="Dashboard"></iframe></section>
+
+  <!-- DOCUMENTS -->
+  <section class="page" id="p-docs">
+    <div class="head"><div><h1>Tài liệu</h1><p id="docCount"></p></div><button class="btn" id="docScan">Quét lại</button></div>
+    <div class="find">
+      <div class="q"><label for="docQ">Tìm tài liệu</label><input type="text" id="docQ" placeholder="Tên, chương hoặc thư mục, gõ không dấu cũng được" autocomplete="off"></div>
+      <div><label for="docCourse">Môn</label><select id="docCourse"></select></div>
+      <div class="group" id="docSrc" role="group" aria-label="Nguồn" style="flex:0 0 auto"></div>
+    </div>
+    <details class="card fold" id="semCard"><summary id="semSum">Thư mục học kỳ</summary><div id="semParts"></div></details>
+    <details class="card fold" id="docSources"><summary id="docSum">Nguồn tài liệu</summary><div id="docParts"></div></details>
+    <div class="card docs"><table><thead><tr><th style="width:52%">Tên</th><th style="width:23%">Môn</th><th style="width:13%">Nguồn</th><th style="width:12%">Cập nhật</th></tr></thead><tbody id="docBody"></tbody></table></div>
+    <div style="margin-top:12px"><button class="btn" id="docMore" hidden></button></div>
+  </section>
+
+  <!-- DRAFT TIMETABLE -->
+  <section class="page" id="p-plan">
+    <div class="head"><div><h1>Đăng ký môn</h1><p>Xếp thử thời khóa biểu. Chọn lớp ở đây chưa phải là đăng ký, app chỉ gửi lên mybk sau khi bạn duyệt.</p></div><b id="planCredits" style="font-size:18px;color:var(--title)"></b></div>
+    <div id="planMsg" aria-live="polite"></div>
+    <div class="card" id="planFind"><div class="body">
+      <label for="clsQ"><b>Tìm lớp trên mybk</b></label>
+      <input type="text" id="clsQ" placeholder="Gõ mã môn hoặc tên môn, ví dụ CO3017" autocomplete="off" spellcheck="false" style="min-height:44px;margin-top:6px">
+      <div class="hint" id="clsInfo" aria-live="polite" style="margin-top:8px">Dùng tài khoản HCMUT ở mục Tài khoản. Lần tìm đầu cần đăng nhập nên chậm hơn.</div>
+      <div id="clsList"></div>
+    </div></div>
+    <div class="cols" id="planCols">
+      <div class="card"><header><h2>Chọn nhóm lớp</h2></header><div class="body" id="planList"></div></div>
+      <div class="card"><header><h2>Thời khóa biểu tạm</h2></header><div class="body" id="planGrid"></div>
+        <div class="body" style="border-top:1px solid var(--line)"><div class="hint" id="planReg" aria-live="polite"></div>
+          <div id="planTerm" style="margin-top:12px" hidden><label for="week1"><b>Đưa lịch đã đăng ký vào màn Lịch</b></label>
+            <div class="hint" id="week1Hint" style="margin:2px 0 6px"></div>
+            <div class="frow" style="justify-content:flex-start"><input type="date" id="week1" style="width:auto;min-height:44px"><button class="btn" id="week1Save" style="min-height:44px">Lưu</button></div></div>
+          <div class="frow" style="margin-top:10px"><button class="btn primary" id="planReview" style="min-height:44px;font-weight:600">Duyệt để đăng ký</button><span class="hint" id="planWhy"></span></div></div></div>
+    </div>
+  </section>
+
+  <dialog id="regDlg" aria-labelledby="regTitle"><h2 id="regTitle"></h2><div id="regBody"></div><div class="group" id="regBtns"></div></dialog>
 
   <!-- COURSES -->
   <section class="page" id="p-courses">
@@ -170,6 +306,16 @@
     </div>
 
     <div class="card">
+      <header><h2>Google Calendar</h2><span id="gcalPill"></span></header>
+      <div class="body hint" id="gcalHint"></div>
+      <div class="foot">
+        <button class="btn primary" id="gcalAuth">Cấp quyền</button>
+        <button class="btn" id="gcalSync">Đồng bộ ngay</button>
+        <label style="margin-left:8px"><input type="checkbox" id="gcalAuto"> Tự đồng bộ sau mỗi lần cập nhật</label>
+      </div>
+    </div>
+
+    <div class="card">
       <header><h2>Thông báo Windows</h2></header>
       <div class="body hint">Sau mỗi lần chạy, tool hiện toast tóm tắt. Trình duyệt chỉ tự mở dashboard ở lần chạy đầu tiên trong ngày.</div>
       <div class="foot"><button class="btn" data-act="test-notify">Gửi thông báo thử</button></div>
@@ -204,13 +350,14 @@
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt = ts => ts ? new Date(ts * 1000).toLocaleString('vi-VN', {hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit'}) : '—';
+const fmt = ts => ts ? `${hm(ts)} ${dm(new Date(ts * 1000))}` : '—';
 const pill = (cls, text) => `<span class="pill ${cls}">${esc(text)}</span>`;
 let S = null, courses = [], accounts = [];
 
 async function api(path, body) {
   const opt = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-BK': '1'}, body: JSON.stringify(body)};
   const r = await fetch(path, opt);
+  if (r.status === 404) return {ok: false, msg: 'App đang chạy bản cũ. Đóng cửa sổ này rồi mở lại bằng icon trên Desktop.'};
   return r.json();
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 2500); }
@@ -218,9 +365,13 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.displa
 // ---------- nav
 document.querySelectorAll('.top nav button').forEach(b => b.onclick = () => show(b.dataset.p));
 function show(p) {
-  document.querySelectorAll('.top nav button').forEach(x => x.classList.toggle('on', x.dataset.p === p));
+  document.querySelectorAll('.top nav button').forEach(x => { x.classList.toggle('on', x.dataset.p === p); if (x.dataset.p === p) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
   document.querySelectorAll('.page').forEach(x => x.classList.toggle('on', x.id === 'p-' + p));
   if (p === 'schedule') { loadTask(); loadLog(); }
+  if (p === 'today') loadToday();
+  if (p === 'week') loadWeek();
+  if (p === 'docs') loadDocs();
+  if (p === 'plan') loadPlan();
   location.hash = p;
 }
 
@@ -240,6 +391,17 @@ async function loadStatus() {
     ? '<span class="hint">Bấm <b>Cấp quyền</b> ở từng hộp thư rồi đăng nhập đúng tài khoản trong trình duyệt. Tool chỉ có quyền đọc.</span>'
     : `<span class="hint">Nhận file <b>google_client_secret.json</b> từ người chia sẻ app, hoặc tự tạo OAuth client loại <b>Desktop app</b> (README bước 4), rồi đặt file vào<br><code>${esc(S.mail.client_secret_path)}</code></span>`;
   accounts = S.mail.accounts.map(a => ({...a}));
+  const g = S.gcal, gl = g.last;
+  $('#gcalPill').innerHTML = !g.authorized ? pill('warn', 'Chưa cấp quyền') : g.enabled ? pill('ok', 'Đang bật') : pill('', 'Đã cấp quyền, đang tắt');
+  $('#gcalHint').innerHTML = 'Mỗi deadline chưa nộp thành một sự kiện kết thúc đúng giờ hạn, có nhắc trước 1 ngày và 2 giờ. '
+    + 'Bài đã nộp / bỏ qua sẽ tự bị xoá khỏi lịch. Chỉ đụng tới sự kiện do tool này tạo.'
+    + (!S.mail.client_secret ? '<br>Cần <code>google_client_secret.json</code> như phần Hộp thư, và bật <b>Google Calendar API</b> trong Google Cloud project đó.' : '')
+    + (gl ? `<br>Lần đồng bộ cuối: ${new Date(gl.ts * 1000).toLocaleString('vi-VN')} — ` + (gl.ok
+        ? `tạo ${gl.created}, cập nhật ${gl.updated}, xoá ${gl.deleted}, giữ nguyên ${gl.unchanged}` : `<b>lỗi</b>: ${esc(gl.error)}`) : '');
+  $('#gcalAuth').textContent = g.authorized ? 'Cấp quyền lại' : 'Cấp quyền';
+  $('#gcalAuth').disabled = !S.mail.client_secret;
+  $('#gcalSync').disabled = !g.authorized;
+  $('#gcalAuto').checked = g.enabled; $('#gcalAuto').disabled = !g.authorized;
   renderAccounts(); $('#accDirty').hidden = true;
   // Courses
   courses = S.courses.map(c => ({...c, overrides: JSON.parse(JSON.stringify(c.overrides || {})), open: false}));
@@ -338,6 +500,9 @@ $('#accBody').addEventListener('click', async e => {
     runJob('/api/gmail-auth', {name: accounts[b.dataset.auth].name});
   }
 });
+$('#gcalAuth').onclick = () => runJob('/api/calendar-auth', {});
+$('#gcalSync').onclick = () => runJob('/api/calendar-sync', {});
+$('#gcalAuto').onchange = async e => { const r = await api('/api/calendar-toggle', {enabled: e.target.checked}); toast(r.msg); loadStatus(); };
 $('#addAcc').onclick = () => { accounts.push({name: '', email: '', type: 'gmail_api', authorized: false}); renderAccounts(); $('#accDirty').hidden = false; };
 $('#saveAcc').onclick = async () => { const r = await api('/api/accounts', {accounts}); toast(r.msg); await loadStatus(); };
 $('#saveCred').onclick = async () => {
@@ -346,14 +511,20 @@ $('#saveCred').onclick = async () => {
 };
 
 // ---------- schedule & log
+// 267009 = running, 267011 = has not run yet
+function taskNotice(t) {
+  $('#taskNotice').innerHTML = t.moved ? `<div class="notice">Lịch tự cập nhật 9h, 15h, 21h không chạy được vì trỏ tới thư mục cũ của app. <button class="link" style="color:inherit" data-fix="1">Đăng ký lại</button></div>`
+    : t.installed && ![0, 267009, 267011].includes(t.result) ? `<div class="notice">Lần tự cập nhật lúc ${esc(t.last)} bị lỗi. <button class="link" style="color:inherit" data-go="schedule">Xem log</button></div>` : '';
+}
 async function loadTask() {
   $('#taskKv').innerHTML = '<div>Trạng thái</div><div>Đang kiểm tra…</div>';
   const t = await api('/api/task');
-  $('#taskPill').innerHTML = t.installed ? pill('ok', 'Đã đăng ký') : pill('warn', 'Chưa đăng ký');
+  taskNotice(t);
+  $('#taskPill').innerHTML = t.moved ? pill('bad', 'Đang hỏng') : t.installed ? pill('ok', 'Đã đăng ký') : pill('warn', 'Chưa đăng ký');
   $('#taskKv').innerHTML = t.installed
     ? `<div>Giờ chạy</div><div>${esc((t.times || []).join(' · '))}</div>
        <div>Lần chạy kế tiếp</div><div>${esc(t.next)}</div>
-       <div>Lần chạy trước</div><div>${esc(t.last)} · mã kết quả ${esc(t.result)}${t.result === 0 ? ' (OK)' : ''}</div>`
+       <div>Lần chạy trước</div><div>${esc(t.last)} · mã kết quả ${esc(t.result)}${t.result === 0 ? ' (OK)' : ''}</div>${t.moved ? '<div>Lỗi</div><div>Lịch này trỏ tới thư mục cũ của app nên không chạy được. Bấm Đăng ký 9h · 15h · 21h để sửa.</div>' : ''}`
     : `<div>Trạng thái</div><div>Chưa có lịch chạy tự động${t.error ? ' · ' + esc(t.error) : ''}</div>`;
 }
 async function loadLog() { const r = await api('/api/log'); const b = $('#logBox'); b.textContent = r.log || '(trống)'; b.scrollTop = b.scrollHeight; }
@@ -385,17 +556,403 @@ async function pollJob() {
   if (j.running) { polling = setTimeout(pollJob, 1000); return; }
   await loadStatus();
   $('#dashFrame').src = '/dashboard?' + Date.now();
-  if ($('#p-schedule').classList.contains('on')) { loadTask(); loadLog(); }
+  refreshAgenda();
+  if ($('#p-docs').classList.contains('on')) loadDocs();
+  if (j.label.includes('lịch chạy') || $('#p-schedule').classList.contains('on')) { loadTask(); loadLog(); }
 }
+
+// ---------- Hôm nay + Lịch
+const KINDS = {class: 'Lịch học', exam: 'Lịch thi', deadline: 'Deadline', study: 'Tự học', personal: 'Cá nhân'};
+const DOW = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const p2 = n => String(n).padStart(2, '0');
+const hm = ts => { const d = new Date(ts * 1000); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const dm = d => p2(d.getDate()) + '/' + p2(d.getMonth() + 1);
+const ymd = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const sec = d => d.getTime() / 1000;
+const midnight = () => addDays(new Date(), 0);
+const link = (url, text) => /^https?:\/\//.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>` : '';
+const who = d => d.mode === 'group' ? `${d.submitter === '?' ? 'nhóm' : d.submitter} nộp` : d.mode === 'self' ? 'tự nộp' : 'chưa phân loại';
+const dur = s => { const m = Math.round(s / 60), h = Math.floor(m / 60); return h ? `${h} tiếng${m % 60 ? ` ${m % 60} phút` : ''}` : `${m} phút`; };
+
+async function getAgenda(start, days) {
+  try {
+    const r = await fetch(`/api/agenda?start=${ymd(start)}&days=${days}`);
+    if (r.status === 404) return {ok: false, msg: 'App đang chạy bản cũ. Đóng hẳn app rồi mở lại.'};
+    return await r.json();
+  } catch { return {ok: false, msg: 'Không kết nối được với app. Mở lại BK Study Hub.'}; }
+}
+function notice(el, a) {
+  const e = a.calendar && a.calendar.error;
+  $(el).innerHTML = !a.ok ? `<div class="notice">${esc(a.msg)}</div>` : e ? `<div class="notice">${esc(e.msg)} ${link(e.url, 'Mở trang bật API')}
+    ${a.calendar.fetched_at ? `<br>Đang hiện lịch đọc lúc ${fmt(a.calendar.fetched_at)}.` : ''}</div>` : '';
+}
+
+let T = null, todaySeq = 0;
+async function loadToday() {
+  const seq = ++todaySeq, day = midnight(), a = await getAgenda(day, 31);
+  if (seq !== todaySeq) return;
+  $('#todayTitle').textContent = `${DOW[day.getDay()]}, ${day.getDate()} tháng ${day.getMonth() + 1}`;
+  notice('#todayNotice', a);
+  if (!a.ok) { $('#todayList').textContent = 'Chưa có dữ liệu.'; return; }
+  T = a;
+  const t0 = sec(day), t1 = sec(addDays(day, 1)), now = a.now;
+  const evs = a.events.filter(e => e.start < t1 && e.end > t0), due = a.deadlines.filter(d => d.due >= t0 && d.due < t1);
+  const rows = evs.map(e => ({t: e.all_day ? t0 - 1 : e.start, end: e.end, e})).concat(due.map(d => ({t: d.due, end: d.due, d})));
+  if (!a.calendar.error) rows.push(...freeSlots(evs, a.deadlines, Math.max(now, t0 + 7 * 3600), t0 + 22 * 3600));
+  rows.sort((x, y) => x.t - y.t);
+  $('#todayList').innerHTML = rows.map(r => {
+    if (r.free) return `<div class="slot"><time>${hm(r.t)}–${hm(r.end)}</time><div class="box k-free"><div><b>Trống ${dur(r.end - r.t)}</b>${r.task ? `<small>Có thể làm ${esc(r.task.title)}, hạn ${fmt(r.task.due)}</small>` : ''}</div>
+      ${r.task ? `<button class="btn" data-hold="${r.t}" data-end="${r.holdEnd}" data-title="${esc(r.task.title)}">Giữ giờ ${hm(r.t)}–${hm(r.holdEnd)}</button>` : ''}</div></div>`;
+    if (r.d) return `<div class="slot ${r.d.due < now ? 'past' : ''}"><time>${hm(r.d.due)}</time><div class="box k-deadline"><div><b>Hạn nộp ${esc(r.d.title)}</b><small>${esc(r.d.course)}, ${esc(who(r.d))}</small></div>${link(r.d.url, 'Mở trên LMS')}</div></div>`;
+    const e = r.e;
+    return `<div class="slot ${e.end < now ? 'past' : ''}"><time>${e.all_day ? 'Cả ngày' : `${hm(e.start)}–${hm(e.end)}`}</time><div class="box k-${e.kind}"><div><b>${esc(e.title)}</b><small>${KINDS[e.kind]}${e.location ? ', ' + esc(e.location) : ''}</small></div>
+      ${e.held ? `<button class="btn" data-unhold="${esc(e.id)}">Bỏ giữ giờ</button>` : `<span class="group">${e.course ? `<button class="link" style="color:inherit" data-docs="${esc(e.course)}">Tài liệu</button>` : ''}${link(e.url, 'Mở lịch')}</span>`}</div></div>`;
+  }).join('') || '<div class="hint">Hôm nay không có lịch nào.</div>';
+
+  const n = evs.filter(e => !e.all_day).length;
+  $('#todaySub').textContent = (n ? `${n} việc trong lịch` : 'Không có việc trong lịch') + (due.length ? `, ${due.length} bài đến hạn hôm nay.` : ', không có bài đến hạn hôm nay.');
+  const next = a.deadlines.slice(0, 6);
+  $('#dueList').innerHTML = next.map(d => { const h = (d.due - now) / 3600;
+    return `<div class="line"><div><b>${link(d.url, d.title) || esc(d.title)}</b><small>${esc(d.course)}, ${esc(who(d))}. Hạn ${fmt(d.due)}</small></div>
+      <span class="left ${h < 24 ? 'hot' : h < 72 ? 'soon' : ''}">${h < 0 ? 'Quá hạn' : h < 1 ? 'Dưới 1 giờ' : h < 24 ? `${Math.floor(h)} giờ` : `${Math.floor(h / 24)} ngày`}</span></div>`; }).join('')
+    + (a.deadlines.length > next.length ? `<button class="link" data-go="dash" style="margin-top:8px">Xem cả ${a.deadlines.length} deadline</button>` : '')
+    || '<div class="hint">Không còn bài nào chưa nộp.</div>';
+  const exams = a.events.filter(e => e.kind === 'exam' && e.end > now);
+  $('#examList').innerHTML = exams.map(e => { const k = Math.round((sec(addDays(new Date(e.start * 1000), 0)) - t0) / 86400);
+    return `<div class="line"><div><b>${esc(e.title)}</b><small>${fmt(e.start)}${e.location ? ', ' + esc(e.location) : ''}</small></div><span class="left ${k < 2 ? 'hot' : k < 7 ? 'soon' : ''}">${k <= 0 ? 'Hôm nay' : k === 1 ? 'Ngày mai' : `${k} ngày`}</span></div>`; }).join('')
+    || `<div class="hint">${a.calendar.error ? 'Chưa đọc được lịch thi.' : 'Không có lịch thi trong 30 ngày tới.'}</div>`;
+  $('#mailCard').hidden = !a.mail_actions.length;
+  $('#mailList').innerHTML = a.mail_actions.map(m => `<div class="line" style="display:block"><b>${esc(m.label)}</b><small>${m.evidence ? `“${esc(m.evidence)}” ` : ''}${link(m.url, 'Mở mail')}</small>
+    <div class="group" style="margin-top:8px"><button class="btn primary" data-mail="${esc(m.id)}" data-d="approve">Duyệt</button><button class="btn" data-mail="${esc(m.id)}" data-d="reject">Bỏ qua</button></div></div>`).join('');
+}
+// Gaps of an hour or more between busy events, each paired with the next deadline that is mine to submit.
+function freeSlots(evs, deadlines, from, to) {
+  const out = []; let t = Math.ceil(from / 900) * 900;
+  const add = end => {
+    if (end - t < 3600) return;
+    const start = t, task = deadlines.find(d => d.mode !== 'group' && d.due > start + 3600);
+    out.push({free: true, t: start, end, task, holdEnd: task && Math.min(end, start + 7200, task.due)});
+  };
+  evs.filter(e => e.busy && !e.all_day).sort((a, b) => a.start - b.start).forEach(e => {
+    if (e.start > t) add(Math.min(e.start, to));
+    t = Math.max(t, e.end);
+  });
+  add(to);
+  return out;
+}
+$('#p-today').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.go) return show(b.dataset.go);
+  if (b.dataset.fix) { await runJob('/api/task-install', {}); return; }
+  if (b.dataset.docs) { docF = {q: '', course: b.dataset.docs, src: ''}; return show('docs'); }
+  if (b.dataset.hold) await act(b, '/api/hold', {title: b.dataset.title, start: +b.dataset.hold, end: +b.dataset.end});
+  if (b.dataset.unhold) await act(b, '/api/hold', {delete: b.dataset.unhold});
+  if (b.dataset.mail) { await act(b, '/api/mail-action', {id: b.dataset.mail, decision: b.dataset.d}); $('#dashFrame').src = '/dashboard?' + Date.now(); }
+});
+async function act(b, path, body) {
+  b.disabled = true;
+  try { toast((await api(path, body)).msg); } catch { toast('Không kết nối được với app'); }
+  b.disabled = false; refreshAgenda();
+}
+function refreshAgenda() {
+  if ($('#p-today').classList.contains('on')) loadToday();
+  if ($('#p-week').classList.contains('on')) loadWeek();
+}
+
+const monday = d => addDays(d, -((d.getDay() + 6) % 7));
+let week = monday(midnight()), W = null, weekSeq = 0, selKey = '';
+let hidden = {}; try { hidden = JSON.parse(localStorage.getItem('bk-layers')) || {}; } catch { /* storage off */ }
+$('#weekPrev').onclick = () => { week = addDays(week, -7); loadWeek(); };
+$('#weekNext').onclick = () => { week = addDays(week, 7); loadWeek(); };
+$('#weekNow').onclick = () => { week = monday(midnight()); loadWeek(); };
+$('#layers').onclick = e => {
+  const k = e.target.dataset.k; if (!k) return;
+  hidden[k] = !hidden[k]; try { localStorage.setItem('bk-layers', JSON.stringify(hidden)); } catch { /* storage off */ }
+  renderWeek(); $(`#layers [data-k=${k}]`).focus();
+};
+async function loadWeek() {
+  const seq = ++weekSeq; $('#weekTitle').textContent = `Tuần ${dm(week)}–${dm(addDays(week, 6))}`;
+  const a = await getAgenda(week, 7); if (seq !== weekSeq) return;
+  notice('#weekNotice', a); W = a.ok ? a : null; renderWeek();
+}
+// Side-by-side columns for overlapping blocks.
+function columns(list) {
+  let group = [], end = -1;
+  const close = () => { const n = Math.max(0, ...group.map(b => b.col + 1)); group.forEach(b => b.n = n); group = []; };
+  list.sort((a, b) => a.y0 - b.y0 || b.y1 - a.y1).forEach(b => {
+    if (b.y0 >= end) { close(); end = -1; }
+    const used = group.filter(g => g.y1 > b.y0).map(g => g.col);
+    b.col = 0; while (used.includes(b.col)) b.col++;
+    group.push(b); end = Math.max(end, b.y1);
+  });
+  close(); return list;
+}
+function renderWeek() {
+  $('#layers').innerHTML = Object.entries(KINDS).map(([k, n]) => `<button class="chip k-${k}" data-k="${k}" aria-pressed="${!hidden[k]}">${n}</button>`).join('');
+  if (!W) { $('#weekGrid').innerHTML = ''; $('#weekSel').hidden = true; return; }
+  const items = W.events.map(e => ({...e, key: 'e' + e.id}))
+    .concat(W.deadlines.map(d => ({...d, key: 'd' + d.id, kind: 'deadline', start: d.due - 2700, end: d.due}))).filter(i => !hidden[i.kind]);
+  const days = [...Array(7)].map((_, i) => addDays(week, i));
+  let h0 = 7, h1 = 22;
+  const per = days.map(d => { const a = sec(d), b = sec(addDays(d, 1));
+    // Deadlines belong to the day they are due, even one at 00:00-00:45.
+    const mine = items.filter(i => !i.all_day && (i.kind === 'deadline' ? i.due >= a && i.due < b : i.start < b && i.end > a));
+    return mine.map(i => { let y0 = Math.max(0, (i.start - a) / 3600), y1 = Math.min(24, (i.end - a) / 3600);
+      if (y1 - y0 < .75) { y1 = Math.min(24, y0 + .75); y0 = y1 - .75; }
+      h0 = Math.min(h0, Math.floor(y0)); h1 = Math.max(h1, Math.ceil(y1)); return {i, y0, y1}; }); });
+  const today = ymd(new Date()), H = 44, btn = (i, style, sub) => `<button class="ev k-${i.kind} ${i.key === selKey ? 'sel' : ''}" data-key="${esc(i.key)}" style="${style}" title="${esc(i.title)}"><b>${i.kind === 'deadline' ? 'Hạn ' : ''}${esc(i.title)}</b><span>${sub}</span></button>`;
+  const alld = days.map(d => items.filter(i => i.all_day && i.start < sec(addDays(d, 1)) && i.end > sec(d)));
+  const n = new Date(), nowY = (n.getHours() + n.getMinutes() / 60 - h0) * H;
+  $('#weekGrid').innerHTML = `<div class="wrow"><span></span>${days.map(d => `<div class="dh ${ymd(d) === today ? 'now' : ''}">${d.getDay() ? 'T' + (d.getDay() + 1) : 'CN'} ${dm(d)}</div>`).join('')}</div>`
+    + (alld.some(x => x.length) ? `<div class="wrow alld"><span></span>${alld.map(x => `<div>${x.map(i => btn(i, '', 'Cả ngày')).join('')}</div>`).join('')}</div>` : '')
+    + `<div class="wrow" style="height:${(h1 - h0) * H}px"><div style="position:relative">${[...Array(h1 - h0 - 1)].map((_, k) => `<span class="hr" style="top:${(k + 1) * H - 9}px">${h0 + k + 1}:00</span>`).join('')}</div>`
+    + per.map((list, k) => `<div class="wday">${ymd(days[k]) === today && nowY >= 0 && nowY <= (h1 - h0) * H ? `<div class="nowline" style="top:${nowY}px"></div>` : ''}${columns(list).map(b =>
+        btn(b.i, `top:${(b.y0 - h0) * H}px;height:${(b.y1 - b.y0) * H}px;left:${b.col / b.n * 100}%;width:${100 / b.n}%`, b.i.kind === 'deadline' ? hm(b.i.due) : hm(b.i.start) + (b.i.location ? ', ' + esc(b.i.location) : ''))).join('')}</div>`).join('') + '</div>';
+  const i = items.find(x => x.key === selKey), box = $('#weekSel');
+  box.hidden = !i; if (!i) return;
+  const d = new Date((i.kind === 'deadline' ? i.due : i.start) * 1000);
+  box.innerHTML = `<div><b>${esc(i.title)}</b><div class="hint">${KINDS[i.kind]}. ${DOW[d.getDay()]} ${dm(d)}, ${i.kind === 'deadline' ? `hạn ${hm(i.due)}, ${esc(i.course)}, ${esc(who(i))}` : i.all_day ? 'cả ngày' : `${hm(i.start)}–${hm(i.end)}`}${i.location ? ', ' + esc(i.location) : ''}</div></div>
+    ${i.held ? `<button class="btn" id="weekUnhold">Bỏ giữ giờ</button>` : link(i.url, i.kind === 'deadline' ? 'Mở trên LMS' : 'Mở trong Google Calendar')}`;
+  if (i.held) $('#weekUnhold').onclick = e => act(e.target, '/api/hold', {delete: i.id});
+}
+$('#weekGrid').onclick = e => { const b = e.target.closest('.ev'); if (!b) return; selKey = b.dataset.key; renderWeek(); [...document.querySelectorAll('#weekGrid .ev')].find(x => x.dataset.key === selKey)?.focus({preventScroll: true}); };
+setInterval(() => { if (!document.hidden) refreshAgenda(); }, 5 * 60000);
+
+// ---------- Tài liệu
+const SRC = {lms: 'LMS', local: 'Trên máy'};
+const fold = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+let D = null, docF = {q: '', course: '', src: ''}, docMax = 100;
+async function loadDocs() {
+  let r; try { r = await (await fetch('/api/docs')).json(); } catch { r = null; }
+  if (!r || !r.ok) { $('#docBody').innerHTML = '<tr><td colspan="4">App đang chạy bản cũ hoặc đã tắt. Đóng hẳn app rồi mở lại.</td></tr>'; return; }
+  D = r;
+  const names = Object.fromEntries(D.courses.map(c => [c.code, c.name]));
+  D.items.forEach(i => {
+    i.cname = names[i.course] || i.course || '';
+    i.hay = fold([i.title, i.where, i.cname, i.course].join(' '));
+    i.date = i.modified || i.first_seen || 0;
+  });
+  // Newest first where the date is known, then the order of the course page.
+  D.items = D.items.map((i, n) => [i, n]).sort((a, b) => b[0].date - a[0].date || a[1] - b[1]).map(x => x[0]);
+  renderSources(); renderDocs();
+}
+function renderDocs() {
+  if (!D) return;
+  const count = {}; D.items.forEach(i => count[i.course] = (count[i.course] || 0) + 1);
+  const real = c => /^[A-Z]{2}\d{4}$/.test(c), codes = Object.keys(count).filter(Boolean);
+  if (docF.course && docF.course !== '-' && !count[docF.course]) codes.push(docF.course);
+  codes.sort((a, b) => real(b) - real(a) || a.localeCompare(b));
+  const cn = c => D.courses.find(x => x.code === c)?.name || c;
+  $('#docCourse').innerHTML = `<option value="">Tất cả môn</option>` + codes.map(c => `<option value="${esc(c)}">${esc(real(c) ? `${c} ${cn(c)}` : cn(c))} (${count[c] || 0})</option>`).join('')
+    + (count[''] ? `<option value="-">Chưa rõ môn (${count['']})</option>` : '');
+  $('#docCourse').value = docF.course;
+  if ($('#docQ').value !== docF.q) $('#docQ').value = docF.q;
+  $('#docSrc').innerHTML = [['', 'Tất cả'], ...Object.entries(SRC)].map(([k, n]) => `<button class="btn src" data-s="${k}" aria-pressed="${docF.src === k}">${n}</button>`).join('');
+  const words = fold(docF.q).split(/\s+/).filter(Boolean);
+  const hit = D.items.filter(i => (!docF.src || i.source === docF.src) && (!docF.course || i.course === (docF.course === '-' ? '' : docF.course)) && words.every(w => i.hay.includes(w)));
+  $('#docCount').textContent = hit.length === D.items.length ? `${hit.length} tài liệu` : `${hit.length} trong ${D.items.length} tài liệu`;
+  $('#docBody').innerHTML = hit.slice(0, docMax).map(i => {
+    const d = i.date ? new Date(i.date * 1000) : null, y = d && d.getFullYear() !== new Date().getFullYear() ? '/' + d.getFullYear() : '';
+    return `<tr><td>${i.source === 'local' ? `<button class="open" data-open="${esc(i.id)}">${esc(i.title)}</button>` : link(i.url, i.title) || esc(i.title)}
+      ${i.first_seen && D.now - i.first_seen < 3 * 86400 ? ' <span class="new">Mới</span>' : ''}<small>${esc([i.kind, i.where].filter(Boolean).join(', '))}</small></td>
+      <td>${esc(i.cname) || '<span class="hint">Chưa rõ</span>'}</td><td>${SRC[i.source]}</td><td>${d ? dm(d) + y : '<span class="hint">Không rõ</span>'}</td></tr>`; }).join('')
+    || `<tr><td colspan="4">${docF.src && !D.sources[docF.src].count ? `Chưa có tài liệu từ nguồn này. Mở “Nguồn tài liệu” ở trên để thêm.` : D.items.length ? 'Không có tài liệu khớp. Thử từ ngắn hơn hoặc chọn tất cả môn.' : 'Chưa có tài liệu. Bấm Quét lại để lấy từ LMS.'}</td></tr>`;
+  $('#docMore').hidden = hit.length <= docMax; $('#docMore').textContent = `Hiện thêm ${Math.min(100, hit.length - docMax)} tài liệu`;
+}
+function renderSources() {
+  const s = D.sources, say = (k, none) => s[k].error ? 'có lỗi' : s[k].fetched_at ? s[k].count : none;
+  $('#docSum').textContent = `Nguồn tài liệu: LMS ${say('lms', 'chưa quét')}, trên máy ${say('local', 'chưa quét')}`;
+  const state = k => (s[k].error ? `<div class="notice" style="margin:8px 0 0">${esc(s[k].error.msg)} ${link(s[k].error.url, 'Mở trang bật API')}</div>` : '')
+    + `<div class="frow"><span class="hint">${s[k].fetched_at ? `${s[k].count} tài liệu, quét lúc ${fmt(s[k].fetched_at)}` : 'Chưa quét'}</span><button class="btn sm" data-scan="${k}">Quét</button></div>`;
+  const rows = (k, list, ph) => list.map((v, n) => `<div class="frow"><span>${esc(v)}</span><button class="btn sm danger" data-rm="${k}" data-n="${n}" aria-label="Bỏ thư mục ${esc(v)}">Bỏ</button></div>`).join('')
+    + `<div class="frow"><input type="text" id="add-${k}" aria-label="${ph}" placeholder="${ph}"><button class="btn" data-add="${k}">Thêm</button></div>`;
+  const keep = $('#add-local')?.value;
+  $('#docParts').innerHTML = `<div class="part"><h3>LMS</h3><div class="hint">Tự quét cùng lúc cập nhật deadline, tối đa 12 tiếng một lần.</div>${state('lms')}</div>
+    <div class="part"><h3>Trên máy</h3><div class="hint">Các thư mục HK2xx trong Documents luôn được quét. Thêm thư mục khác nếu cần.</div>${rows('local', D.local_folders, 'Ví dụ C:\\Users\\ban\\Documents\\Books')}${state('local')}</div>`;
+  if (keep) $('#add-local').value = keep;
+  const m = D.semesters, n = x => x.courses.filter(c => c.folder).length;
+  $('#semSum').textContent = 'Thư mục học kỳ' + (m.list.length ? ': ' + m.list.map(x => `${x.hk} có ${n(x)}/${x.courses.length} môn`).join(', ') : '');
+  $('#semParts').innerHTML = (m.error ? `<div class="part"><div class="notice" style="margin:0">${esc(m.error)}</div></div>` : '')
+    + m.list.map(x => `<div class="part"><div class="frow" style="margin:0 0 4px"><span><h3 style="margin:0">${esc(m.root)} / ${esc(x.hk)}</h3></span>
+        ${x.exists ? `<button class="btn sm" data-sem="open" data-hk="${x.hk}">Mở thư mục</button>` : ''}${n(x) < x.courses.length ? `<button class="btn sm primary" data-sem="create" data-hk="${x.hk}">Tạo ${x.courses.length - n(x)} thư mục còn thiếu</button>` : ''}</div>
+      ${x.courses.map(c => `<div class="frow"><span>${esc(c.name)} <small class="hint">${esc(c.code)}</small></span>${c.folder
+        ? `<button class="link" data-sem="open" data-hk="${x.hk}" data-code="${esc(c.code)}">${esc(c.folder)}</button>`
+        : `<button class="btn sm" data-sem="create" data-hk="${x.hk}" data-code="${esc(c.code)}">Tạo</button>`}</div>`).join('')}</div>`).join('')
+    + (m.list.length || m.error ? '' : '<div class="part hint">LMS chưa có môn nào của học kỳ này.</div>')
+    + `<div class="part"><label><input type="checkbox" id="semAuto" ${m.auto ? 'checked' : ''}> Tự tạo thư mục khi LMS có học kỳ mới</label><div class="hint">Chỉ tạo thêm, không xoá hay đổi tên thư mục nào. Học kỳ bạn đã tự tạo thư mục thì app chờ bạn bấm Tạo.</div></div>`;
+}
+$('#semParts').onclick = async e => {
+  const b = e.target.closest('[data-sem]'); if (!b) return; b.disabled = true;
+  const r = await api('/api/semester', {action: b.dataset.sem, hk: b.dataset.hk, code: b.dataset.code}); toast(r.msg); b.disabled = false;
+  if (b.dataset.sem === 'create') loadDocs();
+};
+$('#semParts').onchange = async e => { if (e.target.id === 'semAuto') toast((await api('/api/semester', {action: 'auto', enabled: e.target.checked})).msg); };
+let docT; $('#docQ').oninput = e => { docF.q = e.target.value; docMax = 100; clearTimeout(docT); docT = setTimeout(renderDocs, 120); };
+$('#docCourse').onchange = e => { docF.course = e.target.value; docMax = 100; renderDocs(); };
+$('#docSrc').onclick = e => { const k = e.target.dataset.s; if (k === undefined) return; docF.src = k; docMax = 100; renderDocs(); $(`#docSrc [data-s="${k}"]`).focus(); };
+$('#docMore').onclick = () => { docMax += 100; renderDocs(); };
+$('#docScan').onclick = () => runJob('/api/docs-scan', {});
+$('#docBody').onclick = async e => { const b = e.target.closest('[data-open]'); if (b) toast((await api('/api/docs-open', {id: b.dataset.open})).msg); };
+async function setFolders(source, folders) {
+  const r = await api('/api/docs-folders', {folders});
+  if (!r.ok) { toast(r.msg); return; }
+  D[source + '_folders'] = folders; const box = $('#add-' + source); if (box) box.value = '';
+  renderSources(); runJob('/api/docs-scan', {source});
+}
+$('#docParts').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.scan) runJob('/api/docs-scan', {source: d.scan});
+  if (d.rm) setFolders(d.rm, D[d.rm + '_folders'].filter((_, n) => n !== +d.n));
+  if (d.add) { const v = $('#add-' + d.add).value.trim(); if (v) setFolders(d.add, [...D[d.add + '_folders'].filter(x => x !== v), v]); }
+};
+$('#docParts').onkeydown = e => { if (e.key === 'Enter' && e.target.id.startsWith('add-')) $(`#docParts [data-add=${e.target.id.slice(4)}]`).click(); };
+
+// ---------- Đăng ký môn (bản nháp)
+let P = null;
+const clock = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, dayName = d => d === 8 ? 'CN' : 'T' + d;
+const slotText = s => `${dayName(s.day)} ${clock(s.start)}–${clock(s.end)}${s.room ? ', ' + s.room : ''}${s.weeks.length ? ', tuần ' + weekText(s.weeks) : ''}`;
+function weekText(w) {
+  const out = []; for (const n of w) { const l = out[out.length - 1]; if (l && n === l[1] + 1) l[1] = n; else out.push([n, n]); }
+  return out.map(([a, b]) => a === b ? a : `${a}-${b}`).join(', ');
+}
+const groupLines = g => g.slots.map(s => `<small>${esc(slotText(s))}</small>`).join('') + (g.unscheduled ? `<small>${g.slots.length ? 'Còn buổi chưa xếp lịch' : 'Chưa xếp lịch'}</small>` : '');
+
+// Classes on mybk: a search lists courses; an open course lists its groups.
+let C = {courses: [], open: {}}, clsSeq = 0, clsT;
+const clsInfo = t => { $('#clsInfo').textContent = t; };
+async function findClasses() {
+  clearTimeout(clsT); const q = $('#clsQ').value.trim(), seq = ++clsSeq;
+  if (q.length < 3) { C = {courses: [], open: {}}; renderClasses(); clsInfo(q ? 'Gõ ít nhất 3 ký tự.' : ''); return; }
+  clsInfo('Đang tìm trên mybk…');
+  const r = await api('/api/classes?q=' + encodeURIComponent(q)).catch(() => ({msg: 'App không phản hồi, hãy mở lại app.'})); if (seq !== clsSeq) return;
+  C = {courses: r.ok ? r.courses : [], open: {}}; renderClasses();
+  if (!r.ok) { clsInfo(r.msg); return; }
+  const p = `Đợt ${r.period.code}, ${r.period.open ? 'mở đến' : 'đã đóng lúc'} ${r.period.end}.`;
+  clsInfo(!r.courses.length ? `Không có môn nào khớp “${q}” đang mở lớp. ${p}` : `${r.courses.length} môn${r.more ? `, còn ${r.more} môn nữa, hãy gõ rõ hơn` : ''}. ${p}`);
+  const only = r.courses.length === 1 ? r.courses[0] : r.courses.find(c => c.code.toLowerCase() === q.toLowerCase());
+  if (only) openClass(only.id);
+}
+async function openClass(id) {
+  const now = C; now.open[id] = now.open[id] || 'wait'; renderClasses();
+  const r = await api('/api/classes?id=' + id).catch(() => ({msg: 'App không phản hồi, hãy mở lại app.'})); if (now !== C || !C.open[id]) return;
+  C.open[id] = r.ok ? r.course : {error: r.msg}; renderClasses();
+}
+function renderClasses() {
+  const picked = Object.fromEntries((P ? P.courses : []).map(c => [c.code, c.pick]));
+  $('#clsList').innerHTML = C.courses.map(c => { const o = C.open[c.id];
+    return `<div class="cls"><button data-course="${c.id}" aria-expanded="${!!o}">${o ? '▾' : '▸'} ${esc(c.code)} ${esc(c.name)} <small>${c.credits} tín chỉ</small></button>${!o ? ''
+      : o === 'wait' ? '<div class="group hint">Đang tải các lớp…</div>' : o.error ? `<div class="group"><span class="hot">${esc(o.error)}</span></div>`
+      : !o.groups.length ? '<div class="group hint">Môn này chưa có lớp.</div>'
+      : `<div class="group" role="group" aria-label="${esc(c.name)}">${o.groups.map(g => `<button class="pick" data-id="${c.id}" data-group="${esc(g.name)}" aria-pressed="${picked[c.code] === g.name}"><b>${esc(g.name)}</b>${groupLines(g)}<small ${g.taken >= g.seats ? 'class="full"' : ''}>${g.taken}/${g.seats} chỗ${g.taken >= g.seats ? ', đã đầy' : ''}${g.lang === 'TA' ? ', tiếng Anh' : ''}</small>${g.clash.length ? `<small class="hit">Trùng ${esc(g.clash.join(', '))}</small>` : ''}</button>`).join('')}</div>`}</div>`; }).join('');
+}
+$('#clsQ').oninput = () => { clearTimeout(clsT); clsT = setTimeout(findClasses, 600); };
+$('#clsQ').onkeydown = e => { if (e.key === 'Enter') findClasses(); };
+$('#clsList').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.course) { if (C.open[d.course]) { delete C.open[d.course]; renderClasses(); } else openClass(d.course); $(`#clsList [data-course="${d.course}"]`)?.focus(); return; }
+  const code = C.courses.find(c => c.id === d.id).code;
+  const r = await changePlan(b.getAttribute('aria-pressed') === 'true' ? {action: 'pick', code, group: ''} : {action: 'add_class', id: d.id, group: d.group});
+  toast(r.msg); [...document.querySelectorAll('#clsList .pick')].find(x => x.dataset.id === d.id && x.dataset.group === d.group)?.focus({preventScroll: true});
+};
+
+async function loadPlan() {
+  const r = await api('/api/timetable');
+  if (!r.ok) { $('#planMsg').innerHTML = `<div class="notice">${esc(r.msg)}</div>`; $('#planCols').hidden = $('#planFind').hidden = true; return; }
+  P = r; renderPlan(); if (!regAsked) readRegistered();
+}
+// What is already on the mybk slip: shown on the timetable and counted for clashes.
+let regAsked = false, regBusy = false, regErr = '';
+async function readRegistered() {
+  regAsked = regBusy = true; renderPlan();
+  const r = await api('/api/registered').catch(() => ({msg: 'App không phản hồi, hãy mở lại app.'}));
+  regBusy = false; regErr = r.ok ? '' : r.msg; await loadPlan(); Object.keys(C.open).forEach(openClass);
+}
+$('#planReg').onclick = e => { if (e.target.closest('button')) readRegistered(); };
+$('#week1Save').onclick = async () => {
+  if (!$('#week1').value) return toast('Chọn một ngày Thứ Hai');
+  const r = await changePlan({action: 'week1', date: $('#week1').value}); toast(r.msg);
+};
+const newPicks = () => P.courses.filter(c => c.pick && !c.registered);
+
+function regDialog(title, body, btns) {
+  $('#regTitle').textContent = title; $('#regBody').innerHTML = body; $('#regBtns').innerHTML = btns;
+  if (!$('#regDlg').open) $('#regDlg').showModal();
+}
+let regSending = false;
+$('#regDlg').oncancel = e => { if (regSending) e.preventDefault(); };
+const clashLines = l => l.map(c => `<div>${esc(c.a)} (${esc(c.a_group)}) và ${esc(c.b)} (${esc(c.b_group)}), ${dayName(c.day)} ${clock(c.start)}–${clock(c.end)}</div>`).join('');
+$('#planReview').onclick = async () => {
+  const shut = '<button class="btn" data-shut>Đóng</button>';
+  regDialog('Duyệt đăng ký', '<p>Đang kiểm tra lại từng lớp trên mybk…</p>', shut);
+  const r = await api('/api/register-review', {}).catch(() => ({msg: 'App không phản hồi, hãy mở lại app.'}));
+  await loadPlan(); if (!$('#regDlg').open) return;
+  if (!r.ok) { regDialog('Chưa duyệt được', `<div class="notice" style="margin:0">${esc(r.msg)}</div>`, shut); return; }
+  const go = r.items.filter(i => i.ready), n = go.length;
+  regDialog('Duyệt đăng ký', `${r.clashes.length ? `<div class="notice"><b>Đang trùng giờ, đổi nhóm trước rồi duyệt lại</b>${clashLines(r.clashes)}</div>` : ''}
+    <div class="docs"><table><thead><tr><th>Môn</th><th>Lớp và lịch học</th><th>Tình trạng</th></tr></thead><tbody>${r.items.map(i => `<tr><td><b>${esc(i.name)}</b><small>${esc(i.code)}, ${i.credits} tín chỉ</small></td>
+      <td><b>${esc(i.group)}</b>${i.slots.map(s => `<small>${esc(slotText(s))}</small>`).join('')}${i.unscheduled ? '<small>Có buổi chưa xếp lịch, app không xét trùng giờ được</small>' : ''}</td>
+      <td style="white-space:normal">${i.ready ? `<span class="rs ok">Sẽ đăng ký</span><small>${i.taken}/${i.seats} chỗ</small>` : `<span class="rs warn">Không gửi</span><small>${esc(i.note)}</small>`}</td></tr>`).join('')}</tbody></table></div>
+    ${r.token ? `<p style="margin:14px 0 0"><b>Đây là đăng ký thật.</b> mybk ghi nhận ngay khi gửi, đợt ${esc(r.period.code)} mở đến ${esc(r.period.end)}. Muốn hủy hoặc đổi nhóm thì làm trên mybk.</p>` : ''}`,
+    `<button class="btn" data-shut>${r.token ? 'Để sau' : 'Đóng'}</button>${r.token ? `<button class="btn primary" data-send="${esc(r.token)}">Đăng ký ${n} môn trên mybk</button>` : ''}`);
+};
+$('#regBtns').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.shut !== undefined) { $('#regDlg').close(); return; }
+  if (!b.dataset.send || regSending) return;
+  regSending = true; const token = b.dataset.send;
+  regDialog('Đang gửi đăng ký', '<p>Đang gửi từng môn lên mybk, đừng đóng app…</p>', '');
+  const r = await api('/api/register-submit', {token}).catch(() => ({msg: 'Mất liên lạc với app khi đang gửi. Hãy xem phiếu đăng ký trên mybk trước khi thử lại.'}));
+  regSending = false; const shut = '<button class="btn primary" data-shut>Xong</button>';
+  if (!r.ok) regDialog('Chưa gửi xong', `<div class="notice" style="margin:0">${esc(r.msg)}</div>`, shut);
+  else {
+    const SAY = {ok: ['ok', 'Đã đăng ký'], failed: ['bad', 'Không được'], unknown: ['warn', 'Chưa rõ'], skipped: ['warn', 'Chưa gửi']}, n = r.items.filter(i => i.state === 'ok').length;
+    regDialog(`Đã đăng ký ${n}/${r.items.length} môn`, r.items.map(i => `<div class="line"><div><b>${esc(i.name)} (${esc(i.group)})</b>${i.note ? `<small>${esc(i.note)}</small>` : ''}</div><span class="rs ${SAY[i.state][0]}">${SAY[i.state][1]}</span></div>`).join(''), shut);
+  }
+  await loadPlan(); Object.keys(C.open).forEach(openClass);
+};
+function renderPlan() {
+  const has = P.courses.length + P.registered.length > 0, on = P.courses.filter(c => c.pick && !c.registered), regCredits = P.registered.reduce((n, c) => n + c.credits, 0);
+  $('#planCredits').textContent = has ? `${P.credits} tín chỉ${regCredits ? `, ${regCredits} đã đăng ký` : ''}` : '';
+  $('#planReg').innerHTML = regBusy ? 'Đang đọc các lớp đã đăng ký trên mybk…' : regErr ? `Chưa đọc được lớp đã đăng ký: ${esc(regErr)} <button class="link">Thử lại</button>` : `${P.registered.length} môn đã đăng ký trên mybk, đọc lúc ${fmt(P.registered_at)}. <button class="link">Đọc lại</button>`;
+  $('#planTerm').hidden = !P.registered.length || !P.hk;
+  if (document.activeElement !== $('#week1')) $('#week1').value = P.week1;
+  $('#week1Hint').textContent = P.week1 ? `Lịch học ${P.hk} đang hiện trong Hôm nay và Lịch. Sai tuần thì sửa lại ngày này.` : `mybk chỉ ghi số tuần. Chọn Thứ Hai của tuần 1 ${P.hk} theo lịch của trường.`;
+  $('#planReview').disabled = !on.length || P.clashes.length > 0;
+  $('#planWhy').textContent = !on.length ? 'Chọn ít nhất một lớp chưa đăng ký.' : P.clashes.length ? 'Gỡ trùng giờ trước.' : `${on.length} môn mới. Bạn xem lại lần cuối rồi mới gửi.`;
+  $('#planCols').hidden = !has;
+  $('#planMsg').innerHTML = P.clashes.length
+    ? `<div class="notice"><b>Trùng giờ</b>${clashLines(P.clashes)}</div>`
+    : on.length && on.length + P.registered.length > 1 ? `<div style="margin-bottom:16px;color:var(--ok);font-weight:600">Các lớp đang chọn và đã đăng ký không trùng giờ.</div>` : '';
+  $('#planList').innerHTML = P.courses.map(c => `<div class="pc"><div class="frow"><span><b>${esc(c.name)}</b> <small class="hint">${esc(c.code)}, ${c.credits} tín chỉ</small>${c.registered ? ` <span class="pill ok">Đã đăng ký ${esc(c.registered)}</span>` : ''}</span><button class="link" data-del="${esc(c.code)}" aria-label="Xoá môn ${esc(c.name)}">Xoá môn</button></div>
+    <div class="group" role="group" aria-label="${esc(c.name)}">${c.groups.map(g => `<button class="pick" data-code="${esc(c.code)}" data-group="${esc(g.name)}" aria-pressed="${g.name === c.pick}"><b>${esc(g.name)}</b>${groupLines(g)}${g.clash.length ? `<small class="hit">Trùng ${esc(g.clash.join(', '))}</small>` : ''}</button>`).join('')}</div>
+    ${c.pick ? `<div style="margin-top:8px"><button class="link" data-del="${esc(c.code)}" data-group="${esc(c.pick)}">Xoá nhóm ${esc(c.pick)}</button></div>` : ''}</div>`).join('') || '<div class="hint">Tìm môn ở trên rồi bấm vào lớp muốn học.</div>';
+  const slots = P.registered.flatMap(c => c.slots.map(s => ({c, g: {name: c.group}, s, reg: true, y0: s.start / 60, y1: s.end / 60}))).concat(on.flatMap(c => c.groups.filter(g => g.name === c.pick).flatMap(g => g.slots.map(s => ({c, g, s, y0: s.start / 60, y1: s.end / 60})))));
+  const meets = (a, b) => a.c.code !== b.c.code && a.s.day === b.s.day && a.s.start < b.s.end && b.s.start < a.s.end && (!a.s.weeks.length || !b.s.weeks.length || a.s.weeks.some(w => b.s.weeks.includes(w)));
+  const days = [2, 3, 4, 5, 6, 7].concat(slots.some(x => x.s.day === 8) ? [8] : []), H = 44;
+  const h0 = Math.min(7, ...slots.map(x => Math.floor(x.y0))), h1 = Math.max(17, ...slots.map(x => Math.ceil(x.y1))), cols = `grid-template-columns:44px repeat(${days.length},minmax(0,1fr))`;
+  $('#planGrid').innerHTML = `<div><div class="wrow" style="${cols}"><span></span>${days.map(d => `<div class="dh">${dayName(d)}</div>`).join('')}</div>
+    <div class="wrow" style="${cols};height:${(h1 - h0) * H}px"><div style="position:relative">${[...Array(h1 - h0 - 1)].map((_, k) => `<span class="hr" style="top:${(k + 1) * H - 9}px">${h0 + k + 1}:00</span>`).join('')}</div>${days.map(d => `<div class="wday">${columns(slots.filter(x => x.s.day === d)).map(x => { const hit = slots.some(y => meets(x, y));
+      return `<div class="ev ${hit ? 'k-deadline' : x.reg ? 'k-study' : 'k-class'}" title="${esc(`${x.c.name} ${x.g.name}, ${slotText(x.s)}`)}" style="top:${(x.y0 - h0) * H}px;height:${(x.y1 - x.y0) * H}px;left:${x.col / x.n * 100}%;width:${100 / x.n}%"><b>${esc(x.n > 1 ? x.c.code : x.c.name)}</b><span>${hit ? 'Trùng giờ, ' : ''}${x.reg ? 'Đã đăng ký, ' : ''}${esc(x.g.name)}${x.s.room ? ', ' + esc(x.s.room) : ''}</span></div>`; }).join('')}</div>`).join('')}</div></div>`;
+}
+async function changePlan(body) { const r = await api('/api/timetable', body); if (r.ok) { await loadPlan(); await Promise.all(Object.keys(C.open).map(openClass)); } return r; }
+$('#planList').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.del) { if (confirm(d.group ? `Xoá nhóm ${d.group} của ${d.del}?` : `Xoá ${d.del} và mọi nhóm của môn này khỏi bản nháp?`)) toast((await changePlan({action: 'remove', code: d.del, group: d.group || ''})).msg); return; }
+  const r = await changePlan({action: 'pick', code: d.code, group: b.getAttribute('aria-pressed') === 'true' ? '' : d.group});
+  if (!r.ok) toast(r.msg);
+  [...document.querySelectorAll('.pick')].find(x => x.dataset.code === d.code && x.dataset.group === d.group)?.focus({preventScroll: true});
+};
 
 // keep-alive: a server started from the Desktop shortcut stops itself when no tab is open
 setInterval(() => fetch('/api/ping').catch(() => {}), 60000);
 
 loadStatus().then(() => {
   const p = location.hash.slice(1);
-  if (['dash', 'courses', 'accounts', 'schedule'].includes(p)) show(p);
-  else if (!S.hcmut.username) show('accounts');
+  if (['today', 'week', 'dash', 'docs', 'plan', 'courses', 'accounts', 'schedule'].includes(p)) show(p);
+  else show(S.hcmut.username ? 'today' : 'accounts');
 });
+api('/api/task').then(taskNotice).catch(() => {});      // slow (asks Windows), so it never holds the screen
 api('/api/job').then(j => { if (j && j.running) { $('#job').style.display = 'block'; pollJob(); } });
 </script>
 </body>

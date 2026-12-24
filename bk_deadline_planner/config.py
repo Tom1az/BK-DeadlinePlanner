@@ -44,6 +44,30 @@ DEFAULTS: dict = {
     "priority": {
         "remind_group_hours": 48,         # show "nhắc nhóm" when group item due within N hours
     },
+    "gcal": {
+        "enabled": False,                 # sync open deadlines to Google Calendar after every run
+        "email": "",                      # optional: pre-selects the Google account on the login screen
+        "calendar_id": "primary",
+        "include_modes": ["self", "unclassified", "group"],   # which deadlines (event = LMS announcements are never synced)
+        "duration_minutes": 30,           # event block that ends at the due time
+        "reminders_minutes": [1440, 120], # popup reminders before the due time
+    },
+    "agenda": {                           # Hôm nay / Lịch screens
+        "calendars": ["primary"],         # Google calendar ids to read
+        "keywords": {"exam": [], "class": [], "study": [], "personal": []},   # title words that force a type
+    },
+    "docs": {                             # Tài liệu screen (LMS documents are always included)
+        "auto_folders": True,             # new semester on LMS -> Documents/HK2xx with a folder per course
+        "semester_root": "",              # where HK2xx goes; empty = the Windows Documents folder
+        "local_folders": [],              # more folders to search (HK2xx always is), Windows or WSL paths
+    },
+    "agent": {
+        "enabled": False,                 # Claude reads teacher mail and updates deadlines (needs ANTHROPIC_API_KEY)
+        "model": "claude-opus-5-5",
+        "effort": "medium",               # low | medium | high
+        "auto_apply_confidence": 0.85,    # below this, actions wait for approval on the dashboard
+        "max_turns": 6,                   # tool-use rounds per mail
+    },
     "courses": {},
 }
 
@@ -83,6 +107,18 @@ class Config:
         return self.raw["priority"]
 
     @property
+    def gcal(self) -> dict:
+        return self.raw["gcal"]
+
+    @property
+    def docs(self) -> dict:
+        return self.raw["docs"]
+
+    @property
+    def agent(self) -> dict:
+        return self.raw["agent"]
+
+    @property
     def courses(self) -> dict:
         if self.raw.get("courses") is None:
             self.raw["courses"] = {}
@@ -93,12 +129,16 @@ class Config:
         p = Path(self.output["dir"])
         return p if p.is_absolute() else PROJECT_DIR / p
 
-    def save(self, mail_accounts: bool = False) -> None:
+    def save(self, mail_accounts: bool = False, gcal: bool = False, docs: bool = False) -> None:
         """Persist the user-editable parts (keeps defaults out of the file)."""
         existing = {}
         if self.path.exists():
             existing = yaml.safe_load(self.path.read_text(encoding="utf-8")) or {}
         existing["courses"] = self.courses
+        if gcal:
+            existing.setdefault("gcal", {}).update(self.gcal)
+        if docs:
+            existing.setdefault("docs", {}).update(self.docs)
         if mail_accounts:
             existing.setdefault("mail", {})["accounts"] = self.mail.get("accounts") or []
         self.path.write_text(

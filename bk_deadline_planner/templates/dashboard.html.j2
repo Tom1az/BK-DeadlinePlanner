@@ -109,6 +109,24 @@
   .mail .subj { margin: 1px 0; }
   .mail.unread .subj { font-weight: 650; }
   .mail .snip { color: var(--ink-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mail .subj a { color: inherit; text-decoration: none; }
+  .mail .subj a:hover { text-decoration: underline; }
+  .mail .sum { font-size: 13px; color: var(--ink); margin: 3px 0 2px; }
+  .mail .cat { font-size: 10px; color: var(--ink-2); }
+  .mail .cat.reply { color: var(--serious); border-color: currentColor; }
+  .mail .acts { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; }
+  .mail .acts li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 2px 0; color: var(--ink-2); }
+  .mail .acts .st { font-size: 10px; }
+  .mail .acts .st.applied { color: var(--good); border-color: currentColor; }
+  .mail .acts .st.pending { color: var(--serious); border-color: currentColor; }
+  .mail .acts .st.rejected, .mail .acts .st.reverted { color: var(--ink-3); border-style: dashed; }
+  .mail .acts li.rejected .lbl, .mail .acts li.reverted .lbl { text-decoration: line-through; color: var(--ink-3); }
+  .mail .acts button { font: inherit; font-size: 11px; padding: 0 8px; border-radius: 999px; cursor: pointer;
+                       border: 1px solid var(--ring); background: var(--surface); color: var(--ink); }
+  .mail .acts button[data-decision=approve] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .mail .agent-err { font-size: 11px; color: var(--ink-3); }
+  .mail .act-msg { font-size: 11px; color: var(--critical); }
+  .mail .act-msg:empty { display: none; }
   .remind li, .done li { margin: 6px 0; }
   .remind ul, .done ul { margin: 0; padding-left: 18px; }
   details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; margin-top: 8px; }
@@ -177,6 +195,7 @@
           {% elif it.mode == 'event' %}<span class="badge event">📌 Sự kiện</span>
           {% else %}<span class="badge unc">❔ Chưa phân loại</span>{% endif %}
           {% if 'quiz' in it.tags %}<span class="badge quiz">📝 Quiz</span>{% endif %}
+          {% if 'mail' in it.tags %}<span class="badge quiz" title="Cập nhật tự động từ mail giảng viên">✉️ từ mail</span>{% endif %}
           {% if it.remind %}<span class="badge group">🔔 Nhắc {{ it.submitter }}</span>{% endif %}
           {% if it.overridden %}<span class="badge ov" title="Bài này được chỉnh riêng, khác cài đặt của môn">chỉnh riêng</span>{% endif %}
           {% if it.mode in ('self', 'group') %}<button type="button" class="edit" title="Đổi người nộp bài này">✎ Đổi</button>{% endif %}
@@ -193,16 +212,32 @@
     <section class="panel">
       <h2>✉️ Mail từ giảng viên <span class="count">{{ teacher_mails|length }}</span></h2>
       {% for m in teacher_mails %}
-      <a class="mail{% if m.unread %} unread{% endif %}" href="{{ m.url }}" target="_blank" rel="noopener">
+      <div class="mail{% if m.unread %} unread{% endif %}">
         <div class="top">
           <span class="who">{{ m.teacher }}</span>
           {% if m.teacher_courses %}<span class="badge">{{ m.teacher_courses|join(', ') }}</span>{% endif %}
           <span class="badge">{{ m.account }}</span>
+          {% if m.agent %}<span class="badge cat">{{ m.agent.category_label or m.agent.category }}</span>
+          {% if m.agent.needs_reply %}<span class="badge cat reply">↩ Cần trả lời</span>{% endif %}{% endif %}
           <span class="when">{{ m.when }}</span>
         </div>
-        <div class="subj">{% if m.unread %}● {% endif %}{{ m.subject }}</div>
-        {% if m.snippet %}<div class="snip">{{ m.snippet }}</div>{% endif %}
-      </a>
+        <div class="subj"><a href="{{ m.url }}" target="_blank" rel="noopener">{% if m.unread %}● {% endif %}{{ m.subject }}</a></div>
+        {% if m.agent %}
+        <div class="sum">{{ m.agent.summary }}</div>
+        {% if m.agent.actions %}<ul class="acts">
+          {% for a in m.agent.actions %}
+          <li class="{{ a.status }}" data-action="{{ a.id }}" title="Trích từ mail: “{{ a.evidence }}”">
+            <span class="lbl">{{ a.label }}</span>
+            <span class="badge st {{ a.status }}">{{ {'applied': 'đã áp dụng', 'pending': 'chờ duyệt', 'rejected': 'đã bỏ qua', 'reverted': 'đã hoàn tác'}[a.status] }}</span>
+            {% if a.status == 'pending' %}<button type="button" data-decision="approve">Duyệt</button><button type="button" data-decision="reject">Bỏ qua</button>
+            {% elif a.status == 'applied' %}<button type="button" data-decision="revert">Hoàn tác</button>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>{% endif %}
+        {% if m.agent.error %}<div class="agent-err">⚠️ Trợ lý mail: {{ m.agent.error }}</div>{% endif %}
+        <div class="act-msg"></div>
+        {% elif m.snippet %}<div class="snip">{{ m.snippet }}</div>{% endif %}
+      </div>
       {% else %}
       <div class="empty">Không có mail mới từ giảng viên trong {{ mail_days }} ngày qua.</div>
       {% endfor %}
@@ -325,6 +360,26 @@ document.querySelectorAll('.card').forEach(c => c.addEventListener('click', ev =
     }
   });
 })();
+
+// ---- mail agent: approve / reject / revert an action (needs ./bk ui, like the submitter editor)
+document.querySelectorAll('.mail .acts button').forEach(b => b.addEventListener('click', async () => {
+  const li = b.closest('li'), msg = b.closest('.mail').querySelector('.act-msg');
+  if (!(location.protocol.startsWith('http') && location.pathname === '/dashboard')) {
+    msg.textContent = 'Mở dashboard trong bảng điều khiển (./bk ui) để duyệt.'; return;
+  }
+  li.querySelectorAll('button').forEach(x => x.disabled = true);
+  try {
+    const r = await fetch('/api/mail-action', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-BK': '1'},
+      body: JSON.stringify({id: li.dataset.action, decision: b.dataset.decision})});
+    if (r.status === 404) throw new Error('Bảng điều khiển đang chạy bản cũ. Tắt ./bk ui (Ctrl+C) rồi chạy lại.');
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.msg);
+    location.reload();
+  } catch (e) {
+    msg.textContent = e.message || 'Không lưu được';
+    li.querySelectorAll('button').forEach(x => x.disabled = false);
+  }
+}));
 
 // ---- filters
 document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
