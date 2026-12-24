@@ -1,9 +1,11 @@
-"""BK-DeadlinePlanner command line.
+"""BK Study Hub command line.
 
-  ./bk run            fetch LMS + mail, render dashboard, notify   (used by the scheduler)
+  ./bk run            fetch LMS + mail, let the mail agent act on teacher mail, render dashboard, notify
   ./bk setup          classify current courses: tự nộp / nhóm (+ người nộp) / bỏ qua, per-assignment overrides
   ./bk courses        list current-semester courses and their open deadlines
   ./bk auth-gmail N   one-time Google authorization for mail account named N
+  ./bk docs           refresh the document index (LMS, folders on this machine)
+  ./bk folders        create the missing course folders in Documents/HK2xx
   ./bk login          open a visible browser to log in to LMS manually (if SSO adds captcha/OTP)
   ./bk demo           render a dashboard from fake data (no network)
   ./bk test-notify    show a test toast
@@ -65,11 +67,47 @@ def _teacher_list(client, courses: list[dict], cfg: Config, state: State) -> lis
 
 
 # ------------------------------------------------------------------ run
+def _wait_for_network(base_url: str, timeout: int = 60) -> bool:
+    """Block until the LMS host resolves and accepts TCP (or timeout). Returns whether it came up."""
+    import socket
+    from urllib.parse import urlparse
+    u = urlparse(base_url)
+    host, port = u.hostname or "lms.hcmut.edu.vn", u.port or (443 if u.scheme == "https" else 80)
+    deadline = time.time() + timeout
+    while True:
+        try:
+            socket.create_connection((host, port), timeout=5).close()
+            return True
+        except OSError:
+            if time.time() >= deadline:
+                log.warning("network still down after %ds (%s)", timeout, host)
+                return False
+            time.sleep(3)
+
+
+def sync_calendar(cfg: Config, state: State, items) -> str | None:
+    """Push open deadlines to Google Calendar. Returns an error message or None."""
+    from . import gcal
+    try:
+        c = gcal.sync(items, cfg.gcal, state.data)
+        state.data["gcal_last"] = {"ts": int(time.time()), "ok": True, **c}
+        return None
+    except Exception as e:  # noqa: BLE001 - calendar problems must never break the run
+        log.warning("calendar sync failed: %s", e)
+        state.data["gcal_last"] = {"ts": int(time.time()), "ok": False, "error": str(e)}
+        return str(e)
+
+
 def render_dashboard(cfg: Config, courses: list[dict], events: list[dict], *, now: int, errors: list[str],
-                     stale: bool, lms_fetched: int | None, teacher_mails: list[dict], other_mails: list[dict]):
+                     stale: bool, lms_fetched: int | None, teacher_mails: list[dict], other_mails: list[dict],
+                     agent_state: dict | None = None):
+    from .mail_agent import annotate, apply_actions
     from .priority import build_items, done_items
     from .render import render
 
+    # Changes the mail agent made (applied, not pending/rejected/reverted) on top of the LMS data.
+    events = apply_actions(events, agent_state)
+    teacher_mails = annotate(teacher_mails, agent_state)
     # Only current-semester courses; personal/site events (no course) are kept.
     current_ids = {c["id"] for c in courses}
     events = [e for e in events if e["course_id"] in current_ids
@@ -94,7 +132,8 @@ def rerender_cached() -> None:
     render_dashboard(cfg, snap["courses"], snap["events"], now=int(time.time()),
                      errors=last.get("errors", []), stale=last.get("stale", False),
                      lms_fetched=last.get("lms_fetched", snap["fetched_at"]),
-                     teacher_mails=last.get("teacher_mails", []), other_mails=last.get("other_mails", []))
+                     teacher_mails=last.get("teacher_mails", []), other_mails=last.get("other_mails", []),
+                     agent_state=state.data.get("mail_agent"))
 
 
 def cmd_run(args) -> int:
@@ -109,27 +148,53 @@ def cmd_run(args) -> int:
     stale, lms_ok, lms_fetched = False, False, None
     want_teachers = bool(cfg.mail.get("accounts"))
 
-    try:
-        with _client(cfg) as client:
-            client.ensure_login()
-            courses = client.current_courses()
-            events, used_cal = client.deadlines(now - cfg.lms["lookback_days"] * 86400,
-                                                now + cfg.lms["lookahead_days"] * 86400)
-            if not used_cal:
-                errors.append("Không đọc được Lịch (Calendar) của LMS, chỉ hiện deadline từ Timeline.")
-            tracked = [c for c in courses if (cfg.courses.get(c["shortname"]) or {}).get("mode") != "ignore"]
-            if want_teachers:
-                teachers = _teacher_list(client, tracked, cfg, state)
-        lms_ok, lms_fetched = True, now
-        state.data["lms_snapshot"] = {"fetched_at": now, "courses": courses, "events": events, "teachers": teachers}
-        log.info("LMS: %d current courses, %d open events", len(courses), len(events))
-    except Exception as e:  # noqa: BLE001
-        log.exception("LMS failed")
-        errors.append(f"LMS: {e}")
+    # Right after sleep/boot the network (DNS) often isn't up yet and the first attempt dies with
+    # chrome-error://chromewebdata. Wait for it, then retry a couple of times before giving up.
+    last_err: Exception | None = None
+    for attempt in range(1, 4):
+        _wait_for_network(cfg.lms["base_url"], timeout=60 if attempt == 1 else 20)
+        try:
+            with _client(cfg) as client:
+                client.ensure_login()
+                courses = client.current_courses()
+                events, used_cal = client.deadlines(now - cfg.lms["lookback_days"] * 86400,
+                                                    now + cfg.lms["lookahead_days"] * 86400)
+                if not used_cal:
+                    errors.append("Không đọc được Lịch (Calendar) của LMS, chỉ hiện deadline từ Timeline.")
+                tracked = [c for c in courses if (cfg.courses.get(c["shortname"]) or {}).get("mode") != "ignore"]
+                if want_teachers:
+                    teachers = _teacher_list(client, tracked, cfg, state)
+                from . import docs
+                if docs.is_stale("lms"):    # never raises: a failure is kept in the index
+                    docs.refresh(cfg, state, "lms", client)
+            lms_ok, lms_fetched, last_err = True, now, None
+            state.data["lms_snapshot"] = {"fetched_at": now, "courses": courses, "events": events, "teachers": teachers}
+            log.info("LMS: %d current courses, %d open events", len(courses), len(events))
+            break
+        except Exception as e:  # noqa: BLE001
+            last_err = e
+            if "HCMUT_USERNAME" in str(e):      # missing credentials: retrying can't help
+                break
+            log.warning("LMS attempt %d/3 failed: %s", attempt, str(e).splitlines()[0][:200])
+            errors.clear()
+            if attempt < 3:
+                time.sleep(5 * attempt)
+    if last_err is not None:
+        log.error("LMS failed", exc_info=last_err)
+        errors.append(f"LMS: {last_err}")
         snap = state.data.get("lms_snapshot")
         if snap:
             courses, events, teachers = snap["courses"], snap["events"], snap.get("teachers", [])
             stale, lms_fetched = True, snap["fetched_at"]
+
+    if lms_ok:
+        from . import docs, semesters
+        try:
+            created = semesters.ensure(cfg, courses)
+            if created or docs.is_stale("local"):
+                docs.refresh(cfg, state, "local")
+        except Exception:  # noqa: BLE001 - folders must never break the run
+            log.exception("semester folders failed")
 
     teacher_mails, other_mails = [], []
     if cfg.mail.get("accounts"):
@@ -139,12 +204,31 @@ def cmd_run(args) -> int:
         if not cfg.mail.get("show_other_domain_mail", True):
             other_mails = []
 
+    # The mail agent needs the LMS deadlines to match mail to (a stale snapshot is fine: overrides check
+    # that the LMS due time is still the one the agent saw).
+    if cfg.agent.get("enabled") and teacher_mails and (courses or events):
+        from .mail_agent import process_mails
+        try:
+            agent_errs = process_mails(teacher_mails, events, courses, state.data.setdefault("mail_agent", {}),
+                                       cfg.agent, now=now)
+        except Exception as e:  # noqa: BLE001 - the agent must never break the run
+            log.exception("mail agent failed")
+            agent_errs = [str(e)]
+        errors += [f"Trợ lý mail: {e}" for e in agent_errs]
+
     # Kept so the dashboard can be re-rendered (e.g. after changing a submitter) without refetching.
+    # Mail bodies are only needed by the agent: don't keep them in state.json.
+    slim = [{k: v for k, v in m.items() if k != "body"} for m in teacher_mails]
     state.data["last_render"] = {"errors": errors, "stale": stale, "lms_fetched": lms_fetched,
-                                 "teacher_mails": teacher_mails, "other_mails": other_mails}
+                                 "teacher_mails": slim, "other_mails": [{k: v for k, v in m.items() if k != "body"}
+                                                                        for m in other_mails]}
     out, stats, items = render_dashboard(cfg, courses, events, now=now, errors=errors, stale=stale,
                                          lms_fetched=lms_fetched, teacher_mails=teacher_mails,
-                                         other_mails=other_mails)
+                                         other_mails=other_mails, agent_state=state.data.get("mail_agent"))
+    if cfg.gcal.get("enabled") and lms_ok:     # never mirror a stale snapshot: it could delete live events
+        cal_err = sync_calendar(cfg, state, items)
+        if cal_err:
+            errors.append(f"Google Calendar: {cal_err}")
     state.record_run(lms_ok, not any(e.startswith("Mail") for e in errors))
     state.save()
     log.info("dashboard written: %s %s", out, stats)
@@ -258,6 +342,68 @@ def cmd_auth_gmail(args) -> int:
     return 0
 
 
+def cmd_auth_calendar(args) -> int:
+    from . import gcal
+    from .notify import open_target
+    cfg = load_config()
+    name = gcal.authorize(cfg.gcal.get("email", ""), open_url=open_target)
+    cfg.gcal["enabled"] = True
+    cfg.save(gcal=True)
+    print(f"✅ Đã cấp quyền Google Calendar ({name}). Từ giờ mỗi lần cập nhật sẽ tự đồng bộ deadline.")
+    return 0
+
+
+def cmd_sync_calendar(args) -> int:
+    """Sync from the last LMS snapshot (no LMS login)."""
+    from .priority import build_items
+    cfg, state = load_config(), State()
+    snap = state.data.get("lms_snapshot")
+    if not snap:
+        print("Chưa có dữ liệu LMS, hãy chạy ./bk run trước.")
+        return 1
+    current_ids = {c["id"] for c in snap["courses"]}
+    events = [e for e in snap["events"] if e["course_id"] in current_ids
+              or (not e["course_id"] or e.get("scope") in ("user", "site"))]
+    from .mail_agent import apply_actions
+    events = apply_actions(events, state.data.get("mail_agent"))
+    items = build_items(events, cfg.courses, cfg.priority["remind_group_hours"], int(time.time()))
+    err = sync_calendar(cfg, state, items)
+    state.save()
+    if err:
+        print(f"❌ {err}")
+        return 1
+    print("✅ Đã đồng bộ:", {k: v for k, v in state.data["gcal_last"].items() if k not in ("ts", "ok")})
+    return 0
+
+
+def cmd_docs(args) -> int:
+    from . import docs
+    cfg, state = load_config(), State()
+    names = {"lms": "LMS", "local": "Thư mục trên máy"}
+    failed = False
+    for source in [args.source] if args.source else docs.SOURCES:
+        r = docs.refresh(cfg, state, source)
+        err = r.get("error")
+        failed |= bool(err)
+        print(f"{'⚠️' if err else '✅'} {names[source]}: {len(r.get('items', []))} tài liệu" + (f". {err['msg']}" if err else ""))
+    return 1 if failed else 0
+
+
+def cmd_folders(args) -> int:
+    from . import docs, semesters
+    cfg, state = load_config(), State()
+    raw = (state.data.get("lms_snapshot") or {}).get("courses", [])
+    found = semesters.semester_courses(raw)
+    if not found:
+        print("Chưa có môn nào có mã học kỳ. Chạy ./bk run trước.")
+        return 1
+    for hk in found:
+        made = semesters.create(cfg, raw, hk)
+        print(f"{hk}: " + (f"đã tạo {', '.join(made)}" if made else "mọi môn đã có thư mục"))
+    docs.refresh(cfg, state, "local")
+    return 0
+
+
 def cmd_login(args) -> int:
     from .lms import SESSION_PATH
     cfg = load_config()
@@ -325,7 +471,7 @@ def cmd_demo(args) -> int:
 
 def cmd_test_notify(args) -> int:
     from .notify import toast
-    toast("BK-DeadlinePlanner", ["Thông báo thử nghiệm ✅", "Nếu bạn thấy cái này là toast hoạt động."])
+    toast("BK Study Hub", ["Thông báo thử nghiệm ✅", "Nếu bạn thấy cái này là toast hoạt động."])
     return 0
 
 
@@ -347,7 +493,11 @@ def main(argv=None) -> int:
     sub.add_parser("setup")
     sub.add_parser("courses")
     a = sub.add_parser("auth-gmail"); a.add_argument("name")
+    sub.add_parser("auth-calendar")
+    sub.add_parser("sync-calendar")
     sub.add_parser("login")
+    sub.add_parser("folders")
+    dc = sub.add_parser("docs"); dc.add_argument("--source", choices=["lms", "local"])
     d = sub.add_parser("demo"); d.add_argument("--no-open", action="store_true")
     sub.add_parser("test-notify")
     u = sub.add_parser("ui"); u.add_argument("--port", type=int, default=8765); u.add_argument("--no-open", action="store_true")
@@ -356,6 +506,8 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
     setup_logging(args.verbose)
     handler = {"run": cmd_run, "setup": cmd_setup, "courses": cmd_courses, "auth-gmail": cmd_auth_gmail,
+               "auth-calendar": cmd_auth_calendar, "sync-calendar": cmd_sync_calendar,
+               "docs": cmd_docs, "folders": cmd_folders,
                "login": cmd_login, "demo": cmd_demo, "test-notify": cmd_test_notify, "ui": cmd_ui}[args.cmd]
     try:
         return handler(args)

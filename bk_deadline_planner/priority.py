@@ -97,6 +97,7 @@ def build_items(events: list[dict], courses_cfg: dict, remind_hours: float, now:
             module=e["module"], due=int(e["due"]), url=e["url"], action=e.get("action", ""),
             mode=mode, submitter=submitter, hours_left=(int(e["due"]) - now) / 3600,
             overridden=e["title"] in ((ccfg or {}).get("overrides") or {}),
+            tags=["mail"] if e.get("source") == "mail" else [],
         )
         score_item(it, remind_hours)
         items.append(it)

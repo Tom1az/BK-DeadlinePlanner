@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="BK-DeadlinePlanner logo" width="128">
+<img src="assets/logo.png" alt="BK Study Hub logo" width="128">
 
-# BK-DeadlinePlanner
+# BK Study Hub
 
-**Gom deadline LMS và mail giảng viên của sinh viên Bách Khoa (HCMUT) vào một dashboard duy nhất.**
+**Một app cho việc học của sinh viên Bách Khoa (HCMUT): lịch, deadline, tài liệu và đăng ký môn.**
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%2B%20WSL-0078D6?logo=windows&logoColor=white)
@@ -18,10 +18,13 @@
 
 ---
 
-Mỗi ngày lúc **9h, 15h, 21h**, BK-DeadlinePlanner tự đăng nhập [LMS HCMUT](https://lms.hcmut.edu.vn), đọc hộp thư của bạn rồi tạo một dashboard cho biết hôm nay cần làm gì, bài nào nhóm nộp hộ và giảng viên vừa gửi mail gì. Mọi dữ liệu chỉ nằm trên máy bạn.
+Mỗi ngày lúc **9h, 15h, 21h**, BK Study Hub tự đăng nhập [LMS HCMUT](https://lms.hcmut.edu.vn), đọc hộp thư của bạn rồi tạo một dashboard cho biết hôm nay cần làm gì, bài nào nhóm nộp hộ và giảng viên vừa gửi mail gì. Mọi dữ liệu chỉ nằm trên máy bạn.
 
 ## Tính năng
 
+- 🗓️ **Hôm nay và Lịch**: lịch học, lịch thi, việc riêng từ Google Calendar cùng deadline trên một màn, kèm giờ trống để giữ chỗ làm bài.
+- 📚 **Tài liệu**: tìm chung tài liệu LMS và tệp trên máy. Đầu học kỳ tự tạo `Documents/HK2xx` với một thư mục cho mỗi môn.
+- 📝 **Đăng ký môn**: tra lớp trên mybk, xếp thời khóa biểu tạm, báo trùng giờ, và gửi đăng ký sau khi bạn duyệt.
 - 📅 **Deadline học kỳ hiện tại**: lấy từ Lịch (Calendar) trên LMS và chia theo mức gấp: 🔴 24h · 🟠 3 ngày · 🟡 tuần này · 🟢 hơn 7 ngày. Có kèm biểu đồ 14 ngày tới.
 - ✅ **Tự nhận biết bài đã nộp** (bởi bạn hoặc bạn cùng nhóm) để không nhắc nữa. Thông báo, giờ mở quiz… được gắn nhãn 📌 *Sự kiện* thay vì tính là việc phải làm.
 - 👥 **Tự nộp / nhóm nộp**: cài theo môn, rồi chỉnh riêng từng bài ngay trên dashboard bằng nút **✎ Đổi** (tự nộp, nhóm kèm tên người nộp, hoặc bỏ qua). Bài nhóm sắp đến hạn hiện lời nhắc "🔔 Nhắc *tên* nộp".
@@ -58,7 +61,7 @@ Mở bảng điều khiển:
 
 ```bash
 ./bk ui                          # mở http://127.0.0.1:8765 trong trình duyệt Windows
-./scripts/install_shortcut.sh    # (tuỳ chọn) tạo icon BK-DeadlinePlanner trên Desktop
+./scripts/install_shortcut.sh    # (tuỳ chọn) tạo icon BK Study Hub trên Desktop
 ```
 
 - Mở bằng `./bk ui`: đóng terminal (hoặc Ctrl+C) là tắt bảng điều khiển.
@@ -87,7 +90,7 @@ Nếu SSO có captcha hoặc OTP, bấm **Đăng nhập thủ công…** (CLI: `
 ### 3. Phân loại môn: tự nộp hay nhóm nộp
 
 - **UI:** tab *Môn học*. Với mỗi môn chọn *Tự nộp*, *Nhóm* (rồi điền tên người nộp) hoặc *Bỏ qua* (không theo dõi). Bấm **Lưu**, rồi **Cập nhật ngay**.
-- **Từng bài:** trên dashboard, bấm **✎ Đổi** ở thẻ deadline. Thay đổi được lưu và áp dụng ngay, không cần chạy lại. Bài đã *Bỏ qua* có thể bật lại ở tab *Môn học* → "N bài ▾".
+- **Từng bài:** trên dashboard, bấm **✎ Đổi** ở thẻ deadline. Thay đổi được lưu và áp dụng ngay, không cần chạy lại. Bài đã *Bỏ qua* có thể bật lại ở tab *Môn học* → **Xem N bài**.
 - **CLI:** `./bk setup` (hỏi đáp trong terminal), hoặc sửa tay `config.yaml`:
 
 ```yaml
@@ -156,10 +159,10 @@ Không phụ thuộc vào ai, không giới hạn số người dùng. Miễn ph
 
 ### 6. Tự chạy 9h · 15h · 21h
 
-- **UI:** tab *Lịch chạy & log* → **Đăng ký 9h · 15h · 21h**. Gỡ bằng **Gỡ lịch**.
+- **UI:** **Kết nối → Tự cập nhật** → **Bật tự cập nhật 9h, 15h, 21h**. Gỡ bằng **Gỡ lịch**.
 - **CLI:** `./scripts/install_task.sh` (gỡ: `./scripts/install_task.sh --uninstall`).
 
-Task tên `BK-DeadlinePlanner` trong Windows Task Scheduler. Nếu máy tắt đúng giờ hẹn, task chạy bù ngay khi bạn đăng nhập Windows. Muốn đổi giờ, sửa `$Times` trong `scripts/install_task.ps1` rồi đăng ký lại.
+Task tên `BK Study Hub` trong Windows Task Scheduler. Nếu máy tắt đúng giờ hẹn, task chạy bù ngay khi bạn đăng nhập Windows. Muốn đổi giờ, sửa `$Times` trong `scripts/install_task.ps1` rồi đăng ký lại.
 
 ## Sử dụng
 
@@ -167,11 +170,15 @@ Task tên `BK-DeadlinePlanner` trong Windows Task Scheduler. Nếu máy tắt đ
 
 | Khu vực | Chức năng |
 |---|---|
-| Thanh trên cùng | **Cập nhật ngay** và thời gian lần chạy cuối |
-| **Dashboard** | Xem report. Bấm thẻ để mở bài trên LMS, bấm **✎ Đổi** để đổi người nộp hoặc bỏ qua riêng bài đó |
-| **Môn học** | Chọn *Tự nộp / Nhóm / Bỏ qua* cho từng môn và tên người nộp. "N bài ▾" để chỉnh từng bài |
-| **Tài khoản** | Tài khoản HCMUT, *Kiểm tra đăng nhập* / *Đăng nhập thủ công*, danh sách hộp thư và *Cấp quyền* Gmail, *Gửi thông báo thử* |
-| **Lịch chạy & log** | Đăng ký hoặc gỡ lịch, lần chạy kế tiếp, kết quả, log |
+| Thanh bên trái | Các màn, giờ cập nhật gần nhất, lần tự cập nhật kế tiếp và nút chuyển giao diện **Sáng / Tối** (mặc định sáng) |
+| **Hôm nay** | Nút **Cập nhật ngay**. Lịch trong ngày từ Google Calendar cùng deadline, giờ trống để giữ chỗ làm bài, lịch thi sắp tới, mail cần duyệt |
+| **Lịch** | Lưới tuần: lịch học, lịch thi, deadline, tự học, cá nhân; bật tắt từng loại. Lịch học lấy thêm từ phiếu đăng ký mybk. Loại sự kiện được đoán từ tên, chỉnh ở `agenda.keywords` |
+| **Tài liệu** | Tìm chung tài liệu LMS và tệp trên máy theo môn. Đầu học kỳ, app tự tạo `Documents/HK2xx` với một thư mục cho mỗi môn trên LMS |
+| **Đăng ký môn** | Thời khóa biểu nháp: gõ mã môn để tra lớp trên mybk (lịch, phòng, sĩ số). Chọn nhóm cho từng môn, app báo trùng giờ (có xét tuần học). Các lớp đã đăng ký cũng hiện trên thời khóa biểu tạm. Bấm *Duyệt để đăng ký*, xem lại lần cuối rồi app mới gửi đăng ký **thật** lên mybk. App không đổi nhóm hay hủy môn. Chọn Thứ Hai của tuần 1 thì các lớp đã đăng ký hiện luôn trong *Hôm nay* và *Lịch* |
+| **Deadline** | Dải 14 ngày, bấm một ngày để xem riêng bài của ngày đó. Bấm tên bài để mở trên LMS, bấm nút người nộp để đổi người nộp hoặc bỏ qua riêng bài đó. Kèm mail giảng viên và nút chép lời nhắc cho nhóm |
+| **Kết nối → Môn học** | Chọn *Tự nộp / Nhóm / Bỏ qua* cho từng môn và tên người nộp. "N bài ▾" để chỉnh từng bài |
+| **Kết nối → Tài khoản** | Tài khoản HCMUT, *Kiểm tra đăng nhập* / *Đăng nhập thủ công*, danh sách hộp thư và *Cấp quyền* Gmail, *Gửi thông báo thử* |
+| **Kết nối → Tự cập nhật** | Bật hoặc gỡ lịch, lần chạy kế tiếp, kết quả, nhật ký kỹ thuật |
 
 ### CLI
 
@@ -182,6 +189,8 @@ Task tên `BK-DeadlinePlanner` trong Windows Task Scheduler. Nếu máy tắt đ
 | `./bk setup` | Phân loại môn và bài (hỏi đáp) |
 | `./bk courses` | Kiểm tra đăng nhập, in môn và deadline kèm trạng thái chưa nộp / ĐÃ NỘP / sự kiện |
 | `./bk auth-gmail "<tên>"` | Cấp quyền Gmail cho một hộp thư |
+| `./bk docs [--source lms\|local]` | Quét lại tài liệu |
+| `./bk folders` | Tạo các thư mục môn học còn thiếu trong `Documents/HK2xx` |
 | `./bk login` | Đăng nhập LMS bằng tay (SSO có captcha/OTP) |
 | `./bk test-notify` | Gửi thông báo thử |
 | `./bk demo` | Dashboard với dữ liệu giả |
@@ -200,6 +209,10 @@ Task tên `BK-DeadlinePlanner` trong Windows Task Scheduler. Nếu máy tắt đ
 | `output.open_browser` | `first_of_day` | `always` / `first_of_day` / `never` |
 | `output.toast` | `true` | Bật hoặc tắt thông báo Windows |
 | `output.ui_window` | `app` | `app` = bảng điều khiển mở trong cửa sổ riêng, `browser` = mở thành tab |
+| `docs.auto_folders` | `true` | Tự tạo thư mục môn khi LMS có học kỳ mới. Chỉ tạo, không xoá hay đổi tên |
+| `docs.semester_root` | *(trống)* | Nơi đặt `HK2xx`, để trống là Documents của Windows |
+| `docs.local_folders` | `[]` | Thư mục khác cần tìm trong màn Tài liệu |
+| `agenda.calendars` | `[primary]` | Các Google Calendar được đọc cho màn Hôm nay và Lịch |
 | `priority.remind_group_hours` | `48` | Hiện "nhắc nhóm" khi bài nhóm còn dưới N giờ |
 
 ## Dữ liệu và bảo mật
@@ -252,13 +265,14 @@ App OAuth vẫn đang ở chế độ *Testing*. Vào Google Auth Platform → *
 <details>
 <summary><b>Bấm "Lưu" trên dashboard báo bảng điều khiển đang chạy bản cũ</b></summary>
 
-Sau khi cập nhật code, tắt `./bk ui` (Ctrl+C) rồi chạy lại.
+Sau khi cập nhật code, đóng cửa sổ rồi mở lại bằng icon hoặc `./bk ui`: app tự thay bản cũ đang chạy ngầm.
 </details>
 
 <details>
 <summary><b>Không thấy thông báo / task không chạy</b></summary>
 
 - Kiểm tra *Windows Settings → System → Notifications* xem thông báo của Windows PowerShell có đang bật không.
+- Đã đổi tên hoặc chuyển thư mục app: lịch cũ trỏ sai chỗ. Màn *Hôm nay* sẽ báo, bấm **Đăng ký lại**.
 - Tab *Lịch chạy & log* hiện mã kết quả của lần chạy trước. Xem thêm `logs/cron.out`.
 </details>
 
@@ -291,6 +305,13 @@ bk_deadline_planner/
 ├── ui.py           # bảng điều khiển (HTTP server, chỉ dùng thư viện chuẩn)
 ├── lms.py          # đăng nhập SSO + Moodle AJAX
 ├── mail.py         # Gmail API / IMAP + nhận diện giảng viên
+├── agenda.py       # màn Hôm nay và Lịch (Google Calendar + deadline + lớp đã đăng ký)
+├── gcal.py         # đọc và đồng bộ Google Calendar
+├── docs.py         # chỉ mục tài liệu LMS và trên máy
+├── semesters.py    # thư mục HK2xx cho từng môn
+├── mybk.py         # tra lớp và gửi đăng ký môn
+├── timetable.py    # thời khóa biểu tạm, trùng giờ
+├── mail_agent.py   # trợ lý đọc mail giảng viên (tùy chọn)
 ├── priority.py     # chấm điểm, phân cột, tách bài đã nộp / sự kiện
 ├── render.py       # render dashboard
 ├── notify.py       # mở trình duyệt Windows, thông báo
@@ -339,4 +360,4 @@ Phát hiện lỗ hổng bảo mật? Đừng mở issue công khai, hãy báo r
 - [Trang chủ](https://tom1az.github.io/BK-DeadlinePlanner/) · [Privacy Policy](https://tom1az.github.io/BK-DeadlinePlanner/privacy.html) · [Terms of Service](https://tom1az.github.io/BK-DeadlinePlanner/terms.html) · [Chính sách bảo mật](SECURITY.md)
 - Mã nguồn phát hành theo [giấy phép MIT](LICENSE).
 
-BK-DeadlinePlanner là dự án mã nguồn mở của sinh viên, **không phải sản phẩm chính thức** của Trường Đại học Bách khoa – ĐHQG-HCM hay của Google. Tool chỉ đọc dữ liệu của chính tài khoản bạn, với tần suất thấp (3 lần/ngày). Hãy dùng có trách nhiệm và luôn kiểm tra lại deadline trên LMS chính thức.
+BK Study Hub là dự án mã nguồn mở của sinh viên, **không phải sản phẩm chính thức** của Trường Đại học Bách khoa – ĐHQG-HCM hay của Google. Tool chỉ đọc dữ liệu của chính tài khoản bạn, với tần suất thấp (3 lần/ngày). Hãy dùng có trách nhiệm và luôn kiểm tra lại deadline trên LMS chính thức.

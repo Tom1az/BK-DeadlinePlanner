@@ -97,12 +97,31 @@ class LMSClient:
             raise LMSError("Thiếu HCMUT_USERNAME / HCMUT_PASSWORD trong file .env")
         log.info("LMS: logging in via SSO")
         self.page.goto(f"{self.base}/login/index.php?authCAS=CAS", wait_until="domcontentloaded")
+        self._pass_sso(self.base)
+        self.page.goto(f"{self.base}/my/", wait_until="domcontentloaded")
+        if not self._logged_in():
+            shot = self._debug_dump("lms-not-logged-in")
+            raise LMSError(f"Đã qua SSO nhưng LMS chưa nhận phiên đăng nhập. Ảnh chụp: {shot}")
+        self._save_session()
+        log.info("LMS: login OK")
+
+    def portal_cookies(self, url: str) -> list[dict]:
+        """Open another HCMUT site through the same SSO and return its cookies."""
+        if not self.username or not self.password:
+            raise LMSError("Thiếu tài khoản HCMUT, hãy nhập ở mục Tài khoản")
+        self.page.goto(url, wait_until="domcontentloaded")
+        self._pass_sso(url)
+        self._save_session()
+        return self.context.cookies(url)
+
+    def _pass_sso(self, target: str) -> None:
+        """Fill the SSO form if it is showing, and wait to land on `target`."""
         if "sso.hcmut.edu.vn" in self.page.url:
             self.page.fill("#username", self.username)
             self.page.fill("#password", self.password)
             self.page.click("input[name=submit], button[type=submit]")
             try:
-                self.page.wait_for_url(re.compile(re.escape(self.base) + r".*"), timeout=30_000)
+                self.page.wait_for_url(re.compile(re.escape(target) + r".*"), timeout=30_000)
             except Exception as e:  # still on SSO -> wrong password / captcha / outage
                 msg = ""
                 try:
@@ -111,12 +130,6 @@ class LMSClient:
                     pass
                 shot = self._debug_dump("sso-failed")
                 raise LMSError(f"Đăng nhập SSO thất bại: {msg.strip() or e}. Ảnh chụp: {shot}") from e
-        self.page.goto(f"{self.base}/my/", wait_until="domcontentloaded")
-        if not self._logged_in():
-            shot = self._debug_dump("lms-not-logged-in")
-            raise LMSError(f"Đã qua SSO nhưng LMS chưa nhận phiên đăng nhập. Ảnh chụp: {shot}")
-        self._save_session()
-        log.info("LMS: login OK")
 
     # ------------------------------------------------------------------ ajax
     def ajax(self, method: str, args: dict, _retry: bool = True):
@@ -237,6 +250,20 @@ class LMSClient:
             "course_short": course.get("shortname", ""),
             "course_name": course.get("fullname", ""),
         }
+
+    def course_contents(self, course_id: int) -> tuple[dict[str, str], list[dict]]:
+        """(section id -> title, activities) of a course, from the same call the course page itself makes."""
+        data = self.ajax("core_courseformat_get_state", {"courseid": course_id})
+        data = json.loads(data) if isinstance(data, str) else data
+        return {str(s["id"]): (s.get("title") or "").strip() for s in data.get("section", [])}, data.get("cm", [])
+
+    def folder_files(self, url: str) -> list[dict]:
+        """Files inside a Moodle folder activity."""
+        self.page.goto(url, wait_until="domcontentloaded")
+        links = self.page.evaluate(
+            """() => Array.from(document.querySelectorAll('a[href*="/pluginfile.php/"][href*="/mod_folder/"]'))
+                 .map(a => ({name: a.innerText.trim(), url: a.href}))""")
+        return list({f["url"]: f for f in links if f["name"]}.values())
 
     def course_teachers(self, course_id: int, role_words: list[str]) -> list[dict]:
         """Scrape the participants page for teacher names (+ emails when visible)."""
