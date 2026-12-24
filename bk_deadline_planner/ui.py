@@ -106,7 +106,7 @@ def write_env(updates: dict) -> None:
 
 
 def task_status() -> dict:
-    script = ("$t = Get-ScheduledTask -TaskName 'BK-DeadlinePlanner' -ErrorAction SilentlyContinue; "
+    script = ("$t = Get-ScheduledTask -TaskName 'BK Study Hub' -ErrorAction SilentlyContinue; "
               "if ($t) { $i = $t | Get-ScheduledTaskInfo; "
               "@{installed=$true; state=\"$($t.State)\"; next=$i.NextRunTime.ToString('HH:mm dd/MM/yyyy'); "
               "command=\"$($t.Actions.Arguments)\"; last=$i.LastRunTime.ToString('HH:mm dd/MM/yyyy'); result=$i.LastTaskResult; "
@@ -293,7 +293,7 @@ def save_accounts(payload: list[dict]) -> None:
 
 # ------------------------------------------------------------------ http
 class Handler(BaseHTTPRequestHandler):
-    server_version = "BK-DeadlinePlanner"
+    server_version = "BKStudyHub"
 
     def log_message(self, *a):  # quiet
         pass
@@ -517,7 +517,7 @@ def serve(port: int = 8765, open_browser: bool = True, background: bool = False)
             msg = f"Cổng {port} đang bị chương trình khác dùng. Thử: ./bk ui --port {port + 1}"
             print(msg)
             if background:
-                toast("BK-DeadlinePlanner không mở được", [msg])
+                toast("BK Study Hub không mở được", [msg])
             elif open_browser:
                 input("Nhấn Enter để đóng…")
             raise SystemExit(1) from None
@@ -525,7 +525,7 @@ def serve(port: int = 8765, open_browser: bool = True, background: bool = False)
         if open_browser:
             opener(url)
         return
-    print(f"BK-DeadlinePlanner UI: {url}  (Ctrl+C để tắt)")
+    print(f"BK Study Hub UI: {url}  (Ctrl+C để tắt)")
     if open_browser:
         threading.Timer(0.5, opener, args=(url,)).start()
     if background:

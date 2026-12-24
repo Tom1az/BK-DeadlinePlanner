@@ -1,4 +1,4 @@
-"""BK-DeadlinePlanner command line.
+"""BK Study Hub command line.
 
   ./bk run            fetch LMS + mail, let the mail agent act on teacher mail, render dashboard, notify
   ./bk setup          classify current courses: tự nộp / nhóm (+ người nộp) / bỏ qua, per-assignment overrides
@@ -471,7 +471,7 @@ def cmd_demo(args) -> int:
 
 def cmd_test_notify(args) -> int:
     from .notify import toast
-    toast("BK-DeadlinePlanner", ["Thông báo thử nghiệm ✅", "Nếu bạn thấy cái này là toast hoạt động."])
+    toast("BK Study Hub", ["Thông báo thử nghiệm ✅", "Nếu bạn thấy cái này là toast hoạt động."])
     return 0
 
 

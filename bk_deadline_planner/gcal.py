@@ -54,7 +54,7 @@ def authorize(login_hint: str = "", open_url=None) -> str:
         creds = flow.run_local_server(
             port=0, open_browser=True, prompt="consent",
             authorization_prompt_message="Nếu trình duyệt không tự mở, hãy mở link sau:\n{url}\n",
-            success_message="Xong! Bạn có thể đóng tab này và quay lại BK-DeadlinePlanner.",
+            success_message="Xong! Bạn có thể đóng tab này và quay lại BK Study Hub.",
             **({"login_hint": login_hint} if login_hint else {}),
         )
     finally:
@@ -142,7 +142,7 @@ def _event_body(it: dict, cfg: dict) -> dict:
     desc = [f"Môn: {it['course_short']} · {it['course_name']}", f"Ai nộp: {who}"]
     if it.get("url"):
         desc.append(it["url"])
-    desc.append("\n(Tạo tự động bởi BK-DeadlinePlanner)")
+    desc.append("\n(Tạo tự động bởi BK Study Hub)")
     return {
         "summary": f"[{it['course_short']}] {it['title']}",
         "description": "\n".join(desc),

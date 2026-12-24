@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="BK-DeadlinePlanner logo" width="128">
+<img src="assets/logo.png" alt="BK Study Hub logo" width="128">
 
-# BK-DeadlinePlanner
+# BK Study Hub
 
 **Một app cho việc học của sinh viên Bách Khoa (HCMUT): lịch, deadline, tài liệu và đăng ký môn.**
 
@@ -18,7 +18,7 @@
 
 ---
 
-Mỗi ngày lúc **9h, 15h, 21h**, BK-DeadlinePlanner tự đăng nhập [LMS HCMUT](https://lms.hcmut.edu.vn), đọc hộp thư của bạn rồi tạo một dashboard cho biết hôm nay cần làm gì, bài nào nhóm nộp hộ và giảng viên vừa gửi mail gì. Mọi dữ liệu chỉ nằm trên máy bạn.
+Mỗi ngày lúc **9h, 15h, 21h**, BK Study Hub tự đăng nhập [LMS HCMUT](https://lms.hcmut.edu.vn), đọc hộp thư của bạn rồi tạo một dashboard cho biết hôm nay cần làm gì, bài nào nhóm nộp hộ và giảng viên vừa gửi mail gì. Mọi dữ liệu chỉ nằm trên máy bạn.
 
 ## Tính năng
 
@@ -61,7 +61,7 @@ Mở bảng điều khiển:
 
 ```bash
 ./bk ui                          # mở http://127.0.0.1:8765 trong trình duyệt Windows
-./scripts/install_shortcut.sh    # (tuỳ chọn) tạo icon BK-DeadlinePlanner trên Desktop
+./scripts/install_shortcut.sh    # (tuỳ chọn) tạo icon BK Study Hub trên Desktop
 ```
 
 - Mở bằng `./bk ui`: đóng terminal (hoặc Ctrl+C) là tắt bảng điều khiển.
@@ -162,7 +162,7 @@ Không phụ thuộc vào ai, không giới hạn số người dùng. Miễn ph
 - **UI:** tab *Lịch chạy & log* → **Đăng ký 9h · 15h · 21h**. Gỡ bằng **Gỡ lịch**.
 - **CLI:** `./scripts/install_task.sh` (gỡ: `./scripts/install_task.sh --uninstall`).
 
-Task tên `BK-DeadlinePlanner` trong Windows Task Scheduler. Nếu máy tắt đúng giờ hẹn, task chạy bù ngay khi bạn đăng nhập Windows. Muốn đổi giờ, sửa `$Times` trong `scripts/install_task.ps1` rồi đăng ký lại.
+Task tên `BK Study Hub` trong Windows Task Scheduler. Nếu máy tắt đúng giờ hẹn, task chạy bù ngay khi bạn đăng nhập Windows. Muốn đổi giờ, sửa `$Times` trong `scripts/install_task.ps1` rồi đăng ký lại.
 
 ## Sử dụng
 
@@ -360,4 +360,4 @@ Phát hiện lỗ hổng bảo mật? Đừng mở issue công khai, hãy báo r
 - [Trang chủ](https://tom1az.github.io/BK-DeadlinePlanner/) · [Privacy Policy](https://tom1az.github.io/BK-DeadlinePlanner/privacy.html) · [Terms of Service](https://tom1az.github.io/BK-DeadlinePlanner/terms.html) · [Chính sách bảo mật](SECURITY.md)
 - Mã nguồn phát hành theo [giấy phép MIT](LICENSE).
 
-BK-DeadlinePlanner là dự án mã nguồn mở của sinh viên, **không phải sản phẩm chính thức** của Trường Đại học Bách khoa – ĐHQG-HCM hay của Google. Tool chỉ đọc dữ liệu của chính tài khoản bạn, với tần suất thấp (3 lần/ngày). Hãy dùng có trách nhiệm và luôn kiểm tra lại deadline trên LMS chính thức.
+BK Study Hub là dự án mã nguồn mở của sinh viên, **không phải sản phẩm chính thức** của Trường Đại học Bách khoa – ĐHQG-HCM hay của Google. Tool chỉ đọc dữ liệu của chính tài khoản bạn, với tần suất thấp (3 lần/ngày). Hãy dùng có trách nhiệm và luôn kiểm tra lại deadline trên LMS chính thức.
