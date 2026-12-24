@@ -40,7 +40,7 @@ def test_render_dashboard_applies_actions_and_shows_summary(cfg, courses, events
     assert it.due == ts(2026, 12, 20, 23, 59) and "mail" in it.tags
     html = out.read_text(encoding="utf-8")
     assert "Thầy dời hạn Assignment 2." in html
-    assert "✉️ từ mail" in html
+    assert "từ mail</span>" in html
 
 
 def test_ui_mail_action_updates_state_and_rerenders(monkeypatch, tmp_path, events):

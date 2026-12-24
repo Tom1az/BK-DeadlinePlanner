@@ -1,449 +1,292 @@
+{%- macro mails() %}
+<section class="panel box"><h2>Mail giảng viên</h2>
+  {% for m in teacher_mails %}
+  <div class="mail">
+    <b><a href="{{ m.url }}" target="_blank" rel="noopener">{{ m.subject }}</a></b>
+    <small>{{ m.teacher }}{% if m.teacher_courses %} ({{ m.teacher_courses|join(', ') }}){% endif %}, {{ m.when }}, {{ m.account }}{% if m.unread %}, <span class="tag">chưa đọc</span>{% endif %}
+      {%- if m.agent %}, {{ m.agent.category_label or m.agent.category }}{% if m.agent.needs_reply %}, <span class="tag reply">cần trả lời</span>{% endif %}{% endif %}</small>
+    {% if m.agent %}
+    <div class="sum">{{ m.agent.summary }}</div>
+    {% if m.agent.actions %}<ul>
+      {% for a in m.agent.actions %}
+      <li class="{{ a.status }}" data-action="{{ a.id }}" title="Trích từ mail: “{{ a.evidence }}”">
+        <span class="lbl">{{ a.label }}</span>
+        <small class="tag {{ a.status }}">{{ {'applied': 'đã áp dụng', 'pending': 'chờ duyệt', 'rejected': 'đã bỏ qua', 'reverted': 'đã hoàn tác'}[a.status] }}</small>
+        {% if a.status == 'pending' %}<div class="group"><button type="button" class="btn primary" data-decision="approve">Duyệt</button><button type="button" class="btn" data-decision="reject">Bỏ qua</button></div>
+        {% elif a.status == 'applied' %}<div class="group"><button type="button" class="btn" data-decision="revert">Hoàn tác</button></div>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>{% endif %}
+    {% if m.agent.error %}<small>Trợ lý mail lỗi: {{ m.agent.error }}</small>{% endif %}
+    <div class="msg" role="alert"></div>
+    {% elif m.snippet %}<div class="sum small">{{ m.snippet }}</div>{% endif %}
+  </div>
+  {% else %}<p class="small">Không có mail mới từ giảng viên trong {{ mail_days }} ngày qua.</p>{% endfor %}
+  {% if other_mails %}
+  <details><summary>Mail khác từ {{ mail_domain }} ({{ other_mails|length }})</summary>
+    {% for m in other_mails %}
+    <div class="mail"><b><a href="{{ m.url }}" target="_blank" rel="noopener">{{ m.subject }}</a></b><small>{{ m.from_name or m.from_email }}, {{ m.when }}, {{ m.account }}{% if m.unread %}, <span class="tag">chưa đọc</span>{% endif %}</small></div>
+    {% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% endmacro -%}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BK Study Hub · {{ generated_label }}</title>
+<title>BK Study Hub, Deadline</title>
 <link rel="icon" type="image/png" href="{{ favicon }}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'" referrerpolicy="no-referrer">
+<script>
+  function applyTheme() { let t; try { t = localStorage.getItem('bk-theme'); } catch { /* storage off */ } document.documentElement.dataset.theme = t === 'dark' ? 'dark' : 'light'; }
+  applyTheme(); addEventListener('storage', applyTheme);   // the Deadline frame and other windows follow the switch
+</script>
 <style>
+  [hidden] { display: none !important; }
+  /* Same palette as ui.html */
   :root {
-    --bg: #f6f6f4; --surface: #ffffff; --ink: #0b0b0b; --ink-2: #555; --ink-3: #8a8a8a;
-    --hair: #e7e7e7; --base: #c2c2c2; --ring: rgba(11,11,11,0.10);
-    --critical: #dc3c3d; --serious: #f18a59; --warning: #fbb315; --good: #0aac23;
-    --accent: #2a62d9; --group: #7a5af5;
+    color-scheme: light;
+    --bg: #f4f6fb; --panel: #fff; --ink: #16203a; --ink-2: #55607a; --line: #dce2ee; --line-2: #b9c4db;
+    --accent: #1d4ed8; --on-accent: #fff; --title: #0b2a7a; --hover: #eaeefa; --pick: #dce6ff;
+    --hot: #b23a06; --on-hot: #fff; --soon: #8a5a00; --ok: #1f7a35; --dl-bg: #ffe3cc; --dl-ink: #8a3206; --own-bg: #e3e8ef; --own-ink: #2f3a50;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #111; --surface: #191919; --ink: #f2f2f2; --ink-2: #b5b5b5; --ink-3: #7d7d7d;
-      --hair: #303030; --base: #474747; --ring: rgba(255,255,255,0.10);
-      --accent: #7ea6ff; --group: #a995ff;
-    }
-  }
+  :root[data-theme=dark] { color-scheme: dark; --bg: #0f1420; --panel: #182033; --ink: #e8ecf6; --ink-2: #aeb8cf; --line: #2a3450; --line-2: #42507a;
+            --accent: #8fb0ff; --on-accent: #0d1630; --title: #c9d8ff; --hover: #222c45; --pick: #243a75;
+            --hot: #ff9f6b; --on-hot: #3a1503; --soon: #e3b341; --ok: #5cc46f; --dl-bg: #5c2c10; --dl-ink: #ffdcc2; --own-bg: #33405c; --own-ink: #e3e8ef; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
   a { color: inherit; }
-  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 20px 48px; }
-  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 20px; margin-bottom: 18px; }
-  header h1 { font-size: 22px; margin: 0; display: flex; align-items: center; gap: 10px; }
-  header h1 img { width: 30px; height: 30px; }
-  header .meta { color: var(--ink-3); font-size: 13px; }
-  .alerts > div { border: 1px solid var(--critical); border-left-width: 4px; background: var(--surface);
-                  padding: 8px 12px; border-radius: 6px; margin-bottom: 8px; font-size: 13px; }
-  .alerts .stale { border-color: var(--warning); }
+  :focus-visible { outline: 3px solid #f97316; outline-offset: 2px; }
+  .wrap { max-width: 1500px; padding: 32px; display: flex; flex-direction: column; gap: 24px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.25; font-weight: 800; color: var(--title); }
+  header p { margin: 4px 0 0; color: var(--ink-2); }
+  h2 { margin: 0; font-size: 18px; font-weight: 700; color: var(--title); }
+  small, .small { font-size: 13px; color: var(--ink-2); }
+  .group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); color: var(--title); font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn:hover { background: var(--hover); }
+  .btn[aria-pressed=true], .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .notice { background: var(--dl-bg); color: var(--dl-ink); border-radius: 12px; padding: 14px 16px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
 
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
-  .tile { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 12px 14px; }
-  .tile .n { font-size: 30px; font-weight: 650; line-height: 1.1; }
-  .tile .l { color: var(--ink-2); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .strip { overflow-x: auto; }
+  .strip > div { display: grid; grid-template-columns: repeat(14, minmax(76px, 1fr)); min-width: 1064px; }
+  .day { min-width: 0; min-height: 148px; padding: 12px 6px; border: 0; border-right: 1px solid var(--line); background: none; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; color: var(--ink-2); }
+  .day:last-child { border-right: 0; } .day:hover { background: var(--hover); } .day:focus-visible { outline-offset: -3px; }
+  .day.today, .day[aria-pressed=true] { color: var(--title); } .day[aria-pressed=true] { background: var(--pick); }
+  .day > span { padding: 0 4px; font-size: 13px; white-space: nowrap; } .day > b { padding: 0 4px; font-size: 20px; line-height: 1.2; }
+  .day i { font-style: normal; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 3px 5px; border-radius: 6px; border: 1px solid transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-self { background: var(--accent); color: var(--on-accent); } .c-group { background: var(--panel); color: var(--title); border-color: currentColor !important; }
+  .c-other { background: var(--own-bg); color: var(--own-ink); } .c-hot { background: var(--hot); color: var(--on-hot); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: -12px; } .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid transparent; }
 
-  .panel { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 14px 16px; margin-bottom: 18px; }
-  .panel h2 { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
-  .panel h2 .count { color: var(--ink-3); font-weight: 400; }
+  .cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .cols > .main { flex: 3 1 480px; min-width: 0; display: flex; flex-direction: column; gap: 24px; } .cols > .rail { flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  .bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; min-height: 44px; margin-bottom: 8px; }
+  #list { padding: 0 24px; }
+  .item { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .item.first { border-top: 0; }
+  .item .when { flex: 0 0 92px; } .item .when b, .item .when small { display: block; font-variant-numeric: tabular-nums; }
+  .item .what { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; } .item .what a { font-weight: 700; text-decoration: none; } .item .what a:hover { text-decoration: underline; } .item .what small { display: block; }
+  .item .left { flex: 0 0 76px; font-weight: 600; color: var(--ink-2); } .item .edit, .item .mode { flex: 0 0 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .item .mode { text-align: center; }
+  .item.self .edit { background: var(--pick); }
+  .item.hot .when b, .item.hot .left { color: var(--hot); } .item.soon .when b, .item.soon .left { color: var(--soon); }
+  .pop { flex: 1 0 100%; margin-top: 10px; padding: 16px; border-radius: 12px; background: var(--bg); }
+  .pop label { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; } .pop input[type=radio] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .pop input[name=who] { width: 100%; max-width: 320px; min-height: 44px; margin: 0 0 6px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); }
+  .msg { color: var(--hot); font-weight: 600; } .msg:not(:empty) { margin-top: 8px; }
 
-  /* timeline */
-  #timeline { position: relative; }
-  #timeline svg { width: 100%; height: 150px; display: block; overflow: visible; }
-  #timeline .tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
-                   border: 1px solid var(--ring); box-shadow: 0 4px 16px rgba(0,0,0,.15); border-radius: 8px;
-                   padding: 8px 10px; font-size: 12px; max-width: 320px; display: none; z-index: 5; }
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
-  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
-                         margin-right: 5px; vertical-align: -1px; background: var(--c); }
-
-  .filters { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
-  .filters button { border: 1px solid var(--ring); background: var(--surface); color: var(--ink-2);
-                    padding: 5px 12px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px; }
-  .filters button.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-
-  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  @media (max-width: 1000px) { .board { grid-template-columns: repeat(2, 1fr); } }
-  @media (max-width: 600px) { .board { grid-template-columns: 1fr; } }
-  .col { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 10px; border-top: 4px solid var(--c); min-height: 80px; }
-  .col h3 { font-size: 13px; margin: 2px 4px 10px; display: flex; gap: 6px; align-items: center; }
-  .col h3 .count { color: var(--ink-3); font-weight: 400; margin-left: auto; }
-  .card { display: block; text-decoration: none; border: 1px solid var(--hair); border-radius: 8px; padding: 9px 10px;
-          margin-bottom: 8px; background: var(--surface); transition: border-color .15s; cursor: pointer; }
-  .card .title a { text-decoration: none; }
-  .card .title a:hover { text-decoration: underline; }
-  .edit { border: 1px dashed var(--base); background: transparent; color: var(--ink-3); border-radius: 999px;
-          font: inherit; font-size: 11px; padding: 1px 7px; cursor: pointer; }
-  .edit:hover { color: var(--ink); border-color: var(--ink-3); }
-  .badge.ov { font-size: 10px; color: var(--ink-3); border-style: dotted; }
-  .pop { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--ring); border-radius: 8px; background: var(--bg);
-         font-size: 12px; cursor: default; }
-  .pop label { display: flex; align-items: center; gap: 6px; margin: 3px 0; cursor: pointer; }
-  .pop input[name=who] { margin: 2px 0 4px 22px; width: calc(100% - 22px); font: inherit; padding: 3px 6px;
-                         border: 1px solid var(--base); border-radius: 6px; background: var(--surface); color: var(--ink); }
-  .pop .act { display: flex; gap: 6px; margin-top: 6px; }
-  .pop .act button { font: inherit; font-size: 12px; padding: 3px 12px; border-radius: 6px; cursor: pointer;
-                     border: 1px solid var(--ring); background: var(--surface); color: var(--ink); }
-  .pop .act button[type=submit] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-  .pop .msg { color: var(--critical); margin-top: 4px; }
-  .pop .msg:empty { display: none; }
-  .card:hover { border-color: var(--ink-3); }
-  .card .course { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ink-2); text-transform: uppercase; }
-  .card .title { font-weight: 600; margin: 2px 0 6px; }
-  .card .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); }
-  .card .due { font-variant-numeric: tabular-nums; }
-  .card .left { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .card.overdue .left { color: var(--critical); }
-  .card.group { opacity: .82; border-style: dashed; }
-  .badge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px;
-           font-size: 11px; border: 1px solid var(--ring); white-space: nowrap; }
-  .badge.self { color: var(--accent); border-color: currentColor; }
-  .badge.group { color: var(--group); border-color: currentColor; }
-  .badge.unc { color: var(--ink-3); border-style: dashed; }
-  .badge.event { color: var(--ink-2); }
-  .card.event { background: transparent; }
-  .badge.quiz { color: var(--ink-2); }
-  .empty { color: var(--ink-3); font-size: 12px; padding: 6px 4px; }
-
-  .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
-  @media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
-  .mail { display: block; text-decoration: none; padding: 9px 0; border-top: 1px solid var(--hair); }
-  .mail:first-of-type { border-top: 0; }
-  .mail .top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-  .mail .who { font-weight: 600; }
-  .mail .when { margin-left: auto; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
-  .mail .subj { margin: 1px 0; }
-  .mail.unread .subj { font-weight: 650; }
-  .mail .snip { color: var(--ink-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .mail .subj a { color: inherit; text-decoration: none; }
-  .mail .subj a:hover { text-decoration: underline; }
-  .mail .sum { font-size: 13px; color: var(--ink); margin: 3px 0 2px; }
-  .mail .cat { font-size: 10px; color: var(--ink-2); }
-  .mail .cat.reply { color: var(--serious); border-color: currentColor; }
-  .mail .acts { list-style: none; margin: 4px 0 0; padding: 0; font-size: 12px; }
-  .mail .acts li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 2px 0; color: var(--ink-2); }
-  .mail .acts .st { font-size: 10px; }
-  .mail .acts .st.applied { color: var(--good); border-color: currentColor; }
-  .mail .acts .st.pending { color: var(--serious); border-color: currentColor; }
-  .mail .acts .st.rejected, .mail .acts .st.reverted { color: var(--ink-3); border-style: dashed; }
-  .mail .acts li.rejected .lbl, .mail .acts li.reverted .lbl { text-decoration: line-through; color: var(--ink-3); }
-  .mail .acts button { font: inherit; font-size: 11px; padding: 0 8px; border-radius: 999px; cursor: pointer;
-                       border: 1px solid var(--ring); background: var(--surface); color: var(--ink); }
-  .mail .acts button[data-decision=approve] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-  .mail .agent-err { font-size: 11px; color: var(--ink-3); }
-  .mail .act-msg { font-size: 11px; color: var(--critical); }
-  .mail .act-msg:empty { display: none; }
-  .remind li, .done li { margin: 6px 0; }
-  .remind ul, .done ul { margin: 0; padding-left: 18px; }
-  details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; margin-top: 8px; }
-  .muted { color: var(--ink-3); }
-  footer { color: var(--ink-3); font-size: 12px; margin-top: 24px; }
+  .box { padding: 20px 24px; } .box > * + * { margin-top: 12px; } .box b { display: block; overflow-wrap: anywhere; } .box b a { text-decoration: none; } .box b a:hover { text-decoration: underline; } .box p { margin-bottom: 0; }
+  .mail { padding-top: 12px; border-top: 1px solid var(--line); } .box h2 + .mail { padding-top: 0; border-top: 0; }
+  .mail .sum { margin: 4px 0; } .mail ul { list-style: none; margin: 8px 0 0; padding: 0; } .mail li { padding: 6px 0; } .mail li .group { margin-top: 6px; }
+  .mail li.rejected .lbl, .mail li.reverted .lbl { text-decoration: line-through; color: var(--ink-2); }
+  .tag { font-weight: 600; } .tag.reply, .tag.pending { color: var(--hot); } .tag.applied { color: var(--ok); }
+  summary { cursor: pointer; font-weight: 600; min-height: 32px; } details .mail { margin-top: 12px; }
+  .none { padding: 32px 24px; } .none p { margin: 6px 0 0; color: var(--ink-2); }
+  @media (max-width: 600px) { .wrap { padding: 20px 16px; } #list { padding: 0 16px; } .box { padding: 16px; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1><img src="{{ favicon }}" alt="BK Study Hub">Việc cần làm · {{ today_label }}</h1>
-    <span class="meta">Cập nhật lúc {{ generated_label }}{% if lms_fetched_label %} · LMS lấy lúc {{ lms_fetched_label }}{% endif %}</span>
+    <div><h1>Deadline</h1><p id="sub"></p></div>
+    {% if count %}
+    <div class="group" id="filters" role="group" aria-label="Lọc deadline">
+      <button type="button" class="btn" data-f="" aria-pressed="true">Tất cả</button>
+      {% for key, label in modes %}<button type="button" class="btn" data-f="{{ key }}" aria-pressed="false">{{ label }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
   </header>
 
-  {% if errors or stale %}
-  <div class="alerts">
-    {% if stale %}<div class="stale">⚠️ Không lấy được dữ liệu LMS mới, đang hiển thị bản lưu lúc {{ lms_fetched_label }}.</div>{% endif %}
-    {% for e in errors %}<div>❌ {{ e }}</div>{% endfor %}
-  </div>
+  {% if stale %}<div class="notice">Không lấy được dữ liệu LMS mới, đang hiển thị bản lưu lúc {{ lms_fetched_label }}.</div>{% endif %}
+  {% for e in errors %}<div class="notice">{{ e }}</div>{% endfor %}
+
+  {% if count %}
+  <div class="panel strip"><div id="days" role="group" aria-label="Deadline theo ngày, 14 ngày tới"></div></div>
+  <div class="legend small"><span><i class="c-hot"></i>Hôm nay, quá hạn</span><span><i class="c-self"></i>Tôi nộp</span><span><i class="c-group"></i>Nhóm nộp</span>
+    {% if has_other %}<span><i class="c-other"></i>Chưa phân loại, sự kiện</span>{% endif %}</div>
   {% endif %}
 
-  <section class="tiles">
-    <div class="tile"><div class="n">{{ stats.urgent }}</div><div class="l">🔴 Hạn trong 24h / quá hạn</div></div>
-    <div class="tile"><div class="n">{{ stats.soon }}</div><div class="l">🟠 Hạn trong 3 ngày</div></div>
-    <div class="tile"><div class="n">{{ stats.mine }}</div><div class="l">👤 Việc tôi tự nộp (còn lại)</div></div>
-    <div class="tile"><div class="n">{{ stats.remind }}</div><div class="l">🔔 Cần nhắc nhóm</div></div>
-    <div class="tile"><div class="n">{{ stats.teacher_mail }}</div><div class="l">✉️ Mail giảng viên ({{ mail_days }} ngày)</div></div>
-  </section>
-
-  <section class="panel">
-    <h2>Deadline theo ngày · 14 ngày tới</h2>
-    <div id="timeline"><svg aria-label="Số deadline theo ngày trong 14 ngày tới" role="img"></svg><div class="tip"></div></div>
-    <div class="legend">
-      <span style="--c:var(--critical)">Hôm nay / quá hạn</span>
-      <span style="--c:var(--serious)">Trong 3 ngày</span>
-      <span style="--c:var(--warning)">Trong tuần</span>
-      <span style="--c:var(--good)">Hơn 7 ngày</span>
-    </div>
-  </section>
-
-  <div class="filters" role="group" aria-label="Lọc">
-    <button class="on" data-f="all">Tất cả</button>
-    <button data-f="self">👤 Tôi tự nộp</button>
-    <button data-f="group">👥 Nhóm nộp</button>
-    <button data-f="unclassified">❔ Chưa phân loại</button>
-    <button data-f="event">📌 Sự kiện</button>
-  </div>
-
-  <section class="board">
-    {% for key, label, icon, color in columns %}
-    <div class="col" style="--c:var(--{{ color }})">
-      <h3>{{ icon }} {{ label }} <span class="count" data-count="{{ key }}">{{ buckets[key]|length }}</span></h3>
-      {% for it in buckets[key] %}
-      <div class="card {{ it.mode }}{% if it.overdue %} overdue{% endif %}" data-url="{{ it.url }}"
-         data-mode="{{ it.mode }}" data-bucket="{{ key }}" data-course="{{ it.course_short }}" data-title="{{ it.title }}"
-         data-submitter="{{ it.submitter if it.submitter != '?' else '' }}" data-ov="{{ 1 if it.overridden else 0 }}">
-        <div class="course">{{ it.course_short }}</div>
-        <div class="title"><a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title }}</a></div>
-        <div class="row">
-          <span class="left" data-due="{{ it.due }}"></span>
-          <span class="due">· {{ it.due_label }}</span>
-        </div>
-        <div class="row" style="margin-top:6px">
-          {% if it.mode == 'self' %}<span class="badge self">👤 Tự nộp</span>
-          {% elif it.mode == 'group' %}<span class="badge group">👥 {{ it.submitter }} nộp</span>
-          {% elif it.mode == 'event' %}<span class="badge event">📌 Sự kiện</span>
-          {% else %}<span class="badge unc">❔ Chưa phân loại</span>{% endif %}
-          {% if 'quiz' in it.tags %}<span class="badge quiz">📝 Quiz</span>{% endif %}
-          {% if 'mail' in it.tags %}<span class="badge quiz" title="Cập nhật tự động từ mail giảng viên">✉️ từ mail</span>{% endif %}
-          {% if it.remind %}<span class="badge group">🔔 Nhắc {{ it.submitter }}</span>{% endif %}
-          {% if it.overridden %}<span class="badge ov" title="Bài này được chỉnh riêng, khác cài đặt của môn">chỉnh riêng</span>{% endif %}
-          {% if it.mode in ('self', 'group') %}<button type="button" class="edit" title="Đổi người nộp bài này">✎ Đổi</button>{% endif %}
-        </div>
-      </div>
-      {% else %}
-      <div class="empty">Không có gì 🎉</div>
-      {% endfor %}
-    </div>
-    {% endfor %}
-  </section>
-
-  <div class="two" style="margin-top:18px">
-    <section class="panel">
-      <h2>✉️ Mail từ giảng viên <span class="count">{{ teacher_mails|length }}</span></h2>
-      {% for m in teacher_mails %}
-      <div class="mail{% if m.unread %} unread{% endif %}">
-        <div class="top">
-          <span class="who">{{ m.teacher }}</span>
-          {% if m.teacher_courses %}<span class="badge">{{ m.teacher_courses|join(', ') }}</span>{% endif %}
-          <span class="badge">{{ m.account }}</span>
-          {% if m.agent %}<span class="badge cat">{{ m.agent.category_label or m.agent.category }}</span>
-          {% if m.agent.needs_reply %}<span class="badge cat reply">↩ Cần trả lời</span>{% endif %}{% endif %}
-          <span class="when">{{ m.when }}</span>
-        </div>
-        <div class="subj"><a href="{{ m.url }}" target="_blank" rel="noopener">{% if m.unread %}● {% endif %}{{ m.subject }}</a></div>
-        {% if m.agent %}
-        <div class="sum">{{ m.agent.summary }}</div>
-        {% if m.agent.actions %}<ul class="acts">
-          {% for a in m.agent.actions %}
-          <li class="{{ a.status }}" data-action="{{ a.id }}" title="Trích từ mail: “{{ a.evidence }}”">
-            <span class="lbl">{{ a.label }}</span>
-            <span class="badge st {{ a.status }}">{{ {'applied': 'đã áp dụng', 'pending': 'chờ duyệt', 'rejected': 'đã bỏ qua', 'reverted': 'đã hoàn tác'}[a.status] }}</span>
-            {% if a.status == 'pending' %}<button type="button" data-decision="approve">Duyệt</button><button type="button" data-decision="reject">Bỏ qua</button>
-            {% elif a.status == 'applied' %}<button type="button" data-decision="revert">Hoàn tác</button>{% endif %}
-          </li>
+  <div class="cols">
+    <div class="main">
+      {% if count %}
+      <section>
+        <div class="bar"><h2 id="listTitle" aria-live="polite">Tất cả bài sắp tới</h2><button type="button" class="btn" id="allDays" hidden>Xem tất cả ngày</button></div>
+        <div class="panel" id="list">
+          {% for it in items %}
+          <div class="item {{ it.mode }}" data-mode="{{ it.mode }}" data-ts="{{ it.due }}" data-code="{{ it.code }}" data-course="{{ it.course_short }}" data-title="{{ it.title }}"
+               data-submitter="{{ it.submitter if it.submitter != '?' else '' }}">
+            <div class="when"><b></b><small></small></div>
+            <div class="what"><a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title }}</a>
+              <small>{{ it.course_label or 'Sự kiện' }}{% if 'quiz' in it.tags %}, quiz{% endif %}{% if 'mail' in it.tags %}, <span title="Cập nhật tự động từ mail giảng viên">từ mail</span>{% endif %}{% if it.overridden %}, <span title="Bài này được chỉnh riêng, khác cài đặt của môn">chỉnh riêng</span>{% endif %}</small></div>
+            <div class="left"></div>
+            {% if it.mode in ('self', 'group') %}<button type="button" class="btn edit" aria-expanded="false" aria-label="Đổi người nộp {{ it.title }}">{% if it.mode == 'self' %}Tôi nộp{% else %}{{ 'Nhóm' if it.submitter == '?' else it.submitter }} nộp{% endif %}</button>
+            {% else %}<span class="mode small">{{ 'Sự kiện' if it.mode == 'event' else 'Chưa phân loại' }}</span>{% endif %}
+          </div>
           {% endfor %}
-        </ul>{% endif %}
-        {% if m.agent.error %}<div class="agent-err">⚠️ Trợ lý mail: {{ m.agent.error }}</div>{% endif %}
-        <div class="act-msg"></div>
-        {% elif m.snippet %}<div class="snip">{{ m.snippet }}</div>{% endif %}
-      </div>
-      {% else %}
-      <div class="empty">Không có mail mới từ giảng viên trong {{ mail_days }} ngày qua.</div>
-      {% endfor %}
-      {% if other_mails %}
-      <details>
-        <summary>Mail khác từ {{ mail_domain }} ({{ other_mails|length }}): phòng ban, bạn học…</summary>
-        {% for m in other_mails %}
-        <a class="mail{% if m.unread %} unread{% endif %}" href="{{ m.url }}" target="_blank" rel="noopener">
-          <div class="top"><span class="who">{{ m.from_name or m.from_email }}</span>
-            <span class="muted" style="font-size:12px">{{ m.from_email }}</span>
-            <span class="badge">{{ m.account }}</span><span class="when">{{ m.when }}</span></div>
-          <div class="subj">{{ m.subject }}</div>
-        </a>
-        {% endfor %}
-      </details>
-      {% endif %}
-    </section>
-
-    <div>
-      <section class="panel remind">
-        <h2>🔔 Cần nhắc nhóm <span class="count">{{ reminders|length }}</span></h2>
-        {% if reminders %}<ul>
-          {% for it in reminders %}
-          <li><b>Nhắc {{ it.submitter }}</b> nộp <a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title }}</a>
-            <span class="muted">({{ it.course_short }}) · <span data-due="{{ it.due }}"></span></span></li>
-          {% endfor %}
-        </ul>{% else %}<div class="empty">Không có bài nhóm nào sắp đến hạn.</div>{% endif %}
+          <p id="none" hidden style="margin:0;padding:20px 0">Không có bài phải nộp.</p>
+        </div>
       </section>
-      <section class="panel done">
-        <h2>✅ Đã nộp <span class="count">{{ done|length }}</span></h2>
-        {% if done %}<ul>
-          {% for d in done %}<li><a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.title }}</a>
-            <span class="muted">({{ d.course_short }}) · hạn {{ d.due_label }}{% if d.mode == 'group' %} · {{ d.submitter }} đã nộp{% endif %}</span></li>{% endfor %}
-        </ul>
-        <div class="muted" style="font-size:12px;margin-top:6px">Có trên Lịch LMS nhưng không còn ở mục cần làm: đã được nộp (bởi bạn hoặc nhóm).</div>
-        {% else %}<div class="empty">Chưa có bài nào sắp tới đã nộp.</div>{% endif %}
+      {% else %}
+      <section class="panel none"><h2>Không còn bài nào phải nộp</h2><p>Bài mới trên LMS hoặc trong mail giảng viên sẽ tự hiện ở đây sau mỗi lần cập nhật.</p></section>
+      {% endif %}
+      {% if not count %}{{ mails() }}{% endif %}
+    </div>
+    <div class="rail">
+      {% if reminders %}
+      <section class="panel box"><h2>Cần nhắc nhóm</h2>
+        {% for it in reminders %}
+        <div><b>{{ 'Nhóm' if it.submitter == '?' else it.submitter }}, nộp <a href="{{ it.url }}" target="_blank" rel="noopener">{{ it.title }}</a></b><small>{{ it.course_label }}, hạn {{ it.due_label }}</small>
+          <div style="margin-top:12px"><button type="button" class="btn" data-copy="{{ '' if it.submitter == '?' else it.submitter ~ ' ơi, ' }}{{ 'N' if it.submitter == '?' else 'n' }}hớ nộp &quot;{{ it.title }}&quot; ({{ it.course_label }}) trước {{ it.due_label }} nhé.">Chép lời nhắc</button></div></div>
+        {% endfor %}
+      </section>
+      {% endif %}
+      {% if count %}{{ mails() }}{% endif %}
+      <section class="panel box"><h2>Đã nộp</h2>
+        {% for d in done %}<div><b><a href="{{ d.url }}" target="_blank" rel="noopener">{{ d.title }}</a></b><small>{{ d.course_label }}, hạn {{ d.due_label }}{% if d.mode == 'group' %}, {{ 'nhóm' if d.submitter == '?' else d.submitter }} đã nộp{% endif %}</small></div>
+        {% else %}<p class="small">Chưa có bài nào sắp tới đã nộp.</p>{% endfor %}
       </section>
       {% if unclassified_courses %}
-      <section class="panel">
-        <h2>❔ Môn chưa phân loại</h2>
-        <div class="muted" style="font-size:13px">{{ unclassified_courses|join(', ') }}<br>Vào tab <b>Môn học</b> trong bảng điều khiển (<code>./bk ui</code>) để chọn tự nộp hoặc nộp nhóm.</div>
-      </section>
+      <section class="panel box"><h2>Môn chưa phân loại</h2><div><b>{{ unclassified_courses|join(', ') }}</b><small>Chọn tự nộp hoặc nhóm nộp trong Kết nối, tab Môn học.</small></div>
+        <div id="goCourses" hidden><button type="button" class="btn">Mở Môn học</button></div></section>
       {% endif %}
     </div>
   </div>
 
   <form class="pop" id="pop" hidden>
-    <label><input type="radio" name="m" value="self"> 👤 Tôi tự nộp</label>
-    <label><input type="radio" name="m" value="group"> 👥 Nhóm, người nộp:</label>
-    <input name="who" list="whoList" placeholder="Tên người nộp" autocomplete="off">
-    <label><input type="radio" name="m" value="ignore"> 🚫 Bỏ qua (ẩn bài này)</label>
-    <div class="act"><button type="submit">Lưu</button><button type="button" data-close>Huỷ</button></div>
-    <div class="msg"></div>
+    <label><input type="radio" name="m" value="self"> Tôi nộp</label>
+    <label><input type="radio" name="m" value="group"> Nhóm nộp, người nộp là</label>
+    <input name="who" list="whoList" aria-label="Tên người nộp" placeholder="Tên người nộp" autocomplete="off">
+    <label><input type="radio" name="m" value="ignore"> Bỏ qua, ẩn bài này</label>
+    <div class="group" style="margin-top:8px"><button type="submit" class="btn primary">Lưu</button><button type="button" class="btn" data-close>Hủy</button></div>
+    <div class="msg" role="alert"></div>
   </form>
   <datalist id="whoList">{% for s in submitters %}<option value="{{ s }}">{% endfor %}</datalist>
-
-  <footer>BK Study Hub · dữ liệu chỉ lưu trên máy bạn</footer>
+  <div class="small">{% if lms_fetched_label %}Dữ liệu LMS lúc {{ lms_fetched_label }}.{% endif %}</div>
 </div>
 
 <script>
-const ITEMS = {{ items_json|safe }};
-const NOW_AT_RENDER = {{ now }};
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+// Saving needs the app's own server; the same file opened from disk is read-only.
+const LIVE = location.protocol.startsWith('http') && location.pathname === '/dashboard';
+const POST = {method: 'POST', headers: {'Content-Type': 'application/json', 'X-BK': '1'}};
+const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], p2 = n => String(n).padStart(2, '0');
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const rows = $$('.item').map(el => ({el, due: +el.dataset.ts, mode: el.dataset.mode}));
+let filter = '', picked = null;   // picked = a day's midnight in ms: stays on the same date when the day rolls over
 
-// ---- live countdowns
-function leftLabel(due) {
-  const s = due - Date.now() / 1000;
-  const a = Math.abs(s), d = Math.floor(a / 86400), h = Math.floor(a % 86400 / 3600), m = Math.floor(a % 3600 / 60);
-  const t = d > 0 ? `${d} ngày ${h} giờ` : h > 0 ? `${h} giờ ${m} phút` : `${m} phút`;
-  return s < 0 ? `Quá hạn ${t}` : `Còn ${t}`;
+async function post(path, body) {
+  const r = await fetch(path, {...POST, body: JSON.stringify(body)});
+  if (r.status === 404) throw new Error('App đang chạy bản cũ. Đóng app rồi mở lại.');
+  const j = await r.json(); if (!j.ok) throw new Error(j.msg); return j;
 }
-function tick() { document.querySelectorAll('[data-due]').forEach(el => el.textContent = leftLabel(+el.dataset.due)); }
-tick(); setInterval(tick, 30000);
+const dayOf = (due, today) => { const d = new Date(due * 1000); return Math.max(+addDays(d, 0), +today); };   // overdue piles onto today
 
-// ---- cards: click anywhere opens the LMS page; "✎ Đổi" changes the submitter of that one deadline
-document.querySelectorAll('.card').forEach(c => c.addEventListener('click', ev => {
-  if (ev.target.closest('a, button, input, label, form')) return;
-  window.open(c.dataset.url, '_blank', 'noopener');
-}));
-(function () {
-  const pop = document.getElementById('pop'), msg = pop.querySelector('.msg'), who = pop.elements.who;
-  // Saving needs the local control panel server (./bk ui); a file:// dashboard is read-only.
-  const LIVE = location.protocol.startsWith('http') && location.pathname === '/dashboard';
-  let card = null;
-  const close = () => { pop.hidden = true; card = null; };
-  document.querySelectorAll('.card .edit').forEach(b => b.addEventListener('click', ev => {
-    ev.stopPropagation();
-    const c = b.closest('.card');
-    if (card === c) return close();
-    card = c;
-    c.appendChild(pop);
-    pop.hidden = false;
-    pop.elements.m.value = c.dataset.mode;
-    who.value = c.dataset.submitter;
-    msg.textContent = LIVE ? '' : 'Mở dashboard trong bảng điều khiển (./bk ui) để lưu thay đổi.';
-    pop.querySelector('[type=submit]').disabled = !LIVE;
-    (c.dataset.mode === 'group' ? who : pop.querySelector('input[value=self]')).focus();
+function draw() {
+  const now = Date.now() / 1000, today = addDays(new Date(), 0), work = rows.filter(r => r.mode !== 'event');
+  const dueToday = work.filter(r => r.due >= now && dayOf(r.due, today) === +today).length, late = work.filter(r => r.due < now).length;
+  $('#sub').textContent = work.length ? [`${work.length} bài chưa nộp`, late && `${late} bài quá hạn`, dueToday && `${dueToday} bài phải nộp hôm nay`].filter(Boolean).join(', ') + '.' : 'Không còn bài chưa nộp.';
+  if (!rows.length) return;
+  if (picked !== null && picked < +today) picked = null;
+  let n = 0;
+  rows.forEach(r => {
+    const d = new Date(r.due * 1000), s = r.due - now, isToday = +addDays(d, 0) === +today;
+    const show = (!filter || r.mode === filter) && (picked === null || dayOf(r.due, today) === picked);
+    r.el.hidden = !show; r.el.classList.toggle('first', show && !n); if (show) n++;
+    r.el.classList.toggle('hot', s < 86400); r.el.classList.toggle('soon', s >= 86400 && s < 3 * 86400);
+    r.el.querySelector('.when b').textContent = isToday ? 'Hôm nay' : `${DOW[d.getDay()]} ${p2(d.getDate())}/${p2(d.getMonth() + 1)}`;
+    r.el.querySelector('.when small').textContent = `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    r.el.querySelector('.left').textContent = s < 0 ? 'Quá hạn' : s < 3600 ? `${Math.max(1, Math.floor(s / 60))} phút` : s < 86400 ? `${Math.floor(s / 3600)} giờ` : `${Math.floor(s / 86400)} ngày`;
+  });
+  $('#none').hidden = !!n; $('#allDays').hidden = picked === null;
+  const pd = picked !== null && new Date(picked);
+  $('#listTitle').textContent = pd ? `${pd.getDay() ? 'Thứ ' + ['Hai', 'Ba', 'Tư', 'Năm', 'Sáu', 'Bảy'][pd.getDay() - 1] : 'Chủ nhật'}, ${pd.getDate()}/${pd.getMonth() + 1}` : 'Tất cả bài sắp tới';
+  const focused = document.activeElement?.dataset?.day;
+  $('#days').replaceChildren(...[...Array(14)].map((_, i) => {
+    const d = addDays(today, i), mine = rows.filter(r => (!filter || r.mode === filter) && dayOf(r.due, today) === +d);
+    const b = document.createElement('button'), add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; b.append(e); return e; };
+    b.type = 'button'; b.className = 'day' + (i ? '' : ' today'); b.dataset.day = +d; b.setAttribute('aria-pressed', picked === +d);
+    b.setAttribute('aria-label', `${i ? DOW[d.getDay()] : 'Hôm nay'} ${d.getDate()}/${d.getMonth() + 1}, ${mine.length} bài`);
+    add('span', i ? DOW[d.getDay()] : 'Hôm nay'); add('b', d.getDate() === 1 && i ? `1/${d.getMonth() + 1}` : d.getDate());
+    const max = mine.length > 3 ? 2 : 3;
+    mine.slice(0, max).forEach(r => { add('i', r.el.dataset.code || 'Sự kiện', i === 0 && r.mode !== 'event' ? 'c-hot' : r.mode === 'self' ? 'c-self' : r.mode === 'group' ? 'c-group' : 'c-other').title = r.el.dataset.title; });
+    if (mine.length > max) add('span', `+${mine.length - max} bài`);
+    return b;
   }));
-  who.addEventListener('focus', () => { pop.elements.m.value = 'group'; });
-  pop.querySelector('[data-close]').addEventListener('click', close);
-  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(); });
-  document.addEventListener('click', ev => { if (card && !ev.target.closest('#pop')) close(); });
-  pop.addEventListener('submit', async ev => {
-    ev.preventDefault();
-    const body = {course: card.dataset.course, title: card.dataset.title,
-                  mode: pop.elements.m.value, submitter: who.value.trim()};
-    if (!body.mode) { msg.textContent = 'Chọn một lựa chọn.'; return; }
-    if (body.mode === 'group' && !body.submitter) { msg.textContent = 'Nhập tên người nộp.'; who.focus(); return; }
-    pop.querySelector('[type=submit]').disabled = true;
-    try {
-      const r = await fetch('/api/assignment', {method: 'POST', body: JSON.stringify(body),
-        headers: {'Content-Type': 'application/json', 'X-BK': '1'}});
-      if (r.status === 404) throw new Error('Bảng điều khiển đang chạy bản cũ. Tắt ./bk ui (Ctrl+C) rồi chạy lại.');
-      const j = await r.json();
-      if (!j.ok) throw new Error(j.msg);
-      if (window.parent !== window) window.parent.postMessage({type: 'bk-assignment', ...body}, location.origin);
-      location.reload();
-    } catch (e) {
-      msg.textContent = e.message || 'Không lưu được';
-      pop.querySelector('[type=submit]').disabled = false;
-    }
-  });
-})();
+  if (focused) $(`[data-day="${focused}"]`)?.focus({preventScroll: true});
+}
+draw(); setInterval(draw, 30000);
 
-// ---- mail agent: approve / reject / revert an action (needs ./bk ui, like the submitter editor)
-document.querySelectorAll('.mail .acts button').forEach(b => b.addEventListener('click', async () => {
-  const li = b.closest('li'), msg = b.closest('.mail').querySelector('.act-msg');
-  if (!(location.protocol.startsWith('http') && location.pathname === '/dashboard')) {
-    msg.textContent = 'Mở dashboard trong bảng điều khiển (./bk ui) để duyệt.'; return;
-  }
-  li.querySelectorAll('button').forEach(x => x.disabled = true);
-  try {
-    const r = await fetch('/api/mail-action', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-BK': '1'},
-      body: JSON.stringify({id: li.dataset.action, decision: b.dataset.decision})});
-    if (r.status === 404) throw new Error('Bảng điều khiển đang chạy bản cũ. Tắt ./bk ui (Ctrl+C) rồi chạy lại.');
-    const j = await r.json();
-    if (!j.ok) throw new Error(j.msg);
-    location.reload();
-  } catch (e) {
-    msg.textContent = e.message || 'Không lưu được';
-    li.querySelectorAll('button').forEach(x => x.disabled = false);
-  }
-}));
+if (rows.length) {
+  $('#days').onclick = ev => { const b = ev.target.closest('.day'); if (!b) return; picked = picked === +b.dataset.day ? null : +b.dataset.day; close(); draw(); };
+  $('#allDays').onclick = () => { picked = null; draw(); };
+  $('#filters').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; filter = b.dataset.f; $$('#filters button').forEach(x => x.setAttribute('aria-pressed', x === b)); close(); draw(); };
+}
 
-// ---- filters
-document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.filters button').forEach(x => x.classList.toggle('on', x === b));
-  const f = b.dataset.f;
-  document.querySelectorAll('.card').forEach(c => c.style.display = (f === 'all' || c.dataset.mode === f) ? '' : 'none');
-  document.querySelectorAll('[data-count]').forEach(el => {
-    el.textContent = [...document.querySelectorAll(`.card[data-bucket="${el.dataset.count}"]`)].filter(c => c.style.display !== 'none').length;
-  });
-}));
+// ---- change who submits one deadline
+const pop = $('#pop'), msg = pop.querySelector('.msg'), who = pop.elements.who, save = pop.querySelector('[type=submit]');
+let open = null;
+function close(refocus) { if (!open) return; const b = open.querySelector('.edit'); b.setAttribute('aria-expanded', 'false'); pop.hidden = true; open = null; if (refocus === true) b.focus(); }
+$$('.item .edit').forEach(b => b.onclick = () => {
+  const it = b.closest('.item'); if (open === it) return close();
+  close(); open = it; it.append(pop); pop.hidden = false; b.setAttribute('aria-expanded', 'true');
+  pop.elements.m.value = it.dataset.mode; who.value = it.dataset.submitter;
+  msg.textContent = LIVE ? '' : 'Mở trong BK Study Hub để lưu thay đổi.'; save.disabled = !LIVE;
+  pop.querySelector('input:checked').focus();
+});
+who.oninput = () => { pop.elements.m.value = 'group'; };
+pop.querySelector('[data-close]').onclick = () => close(true);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') close(true); });
+pop.onsubmit = async ev => {
+  ev.preventDefault();
+  const body = {course: open.dataset.course, title: open.dataset.title, mode: pop.elements.m.value, submitter: who.value.trim()};
+  if (body.mode === 'group' && !body.submitter) { msg.textContent = 'Nhập tên người nộp.'; who.focus(); return; }
+  save.disabled = true;
+  try { await post('/api/assignment', body); if (parent !== window) parent.postMessage({type: 'bk-assignment', ...body}, location.origin); location.reload(); }
+  catch (e) { msg.textContent = e.message || 'Không lưu được'; save.disabled = false; }
+};
 
-// ---- 14-day timeline: one stacked column per day, segments by urgency bucket
-(function () {
-  const svg = document.querySelector('#timeline svg'), tip = document.querySelector('#timeline .tip');
-  const order = ['urgent', 'soon', 'week', 'later'];
-  const colorVar = {urgent: '--critical', soon: '--serious', week: '--warning', later: '--good'};
-  const css = getComputedStyle(document.documentElement);
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const days = [...Array(14)].map((_, i) => ({date: new Date(start.getTime() + i * 86400e3), items: []}));
-  ITEMS.forEach(it => {
-    const idx = Math.floor((it.due * 1000 - start.getTime()) / 86400e3);
-    const i = it.overdue ? 0 : idx;              // overdue items pile onto today
-    if (i >= 0 && i < 14) days[i].items.push(it);
-  });
-  const W = svg.clientWidth || 900, H = 150, top = 14, bottom = 30, plotH = H - top - bottom;
-  const max = Math.max(1, ...days.map(d => d.items.length));
-  const colW = W / 14, barW = Math.min(36, colW * 0.6), unit = plotH / Math.max(max, 3);
-  const dow = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-  let out = `<line x1="0" x2="${W}" y1="${top + plotH}" y2="${top + plotH}" stroke="${css.getPropertyValue('--base')}" />`;
-  days.forEach((d, i) => {
-    const cx = i * colW + colW / 2;
-    let y = top + plotH;
-    const segs = order.map(k => d.items.filter(it => it.bucket === k)).filter(a => a.length);
-    segs.forEach((seg, si) => {
-      const h = seg.length * unit, last = si === segs.length - 1;
-      y -= h;
-      const r = last ? 4 : 0;
-      const fill = css.getPropertyValue(colorVar[seg[0].bucket]);
-      // rounded top on the last (topmost) segment only; 2px surface gap between segments
-      out += `<path d="M${cx - barW / 2},${y + h} V${y + r} ${r ? `Q${cx - barW / 2},${y} ${cx - barW / 2 + r},${y}` : ''} H${cx + barW / 2 - r} ${r ? `Q${cx + barW / 2},${y} ${cx + barW / 2},${y + r}` : ''} V${y + h} Z"
-               fill="${fill}" stroke="${css.getPropertyValue('--surface')}" stroke-width="2"/>`;
-    });
-    if (d.items.length) out += `<text x="${cx}" y="${y - 4}" text-anchor="middle" font-size="11" fill="${css.getPropertyValue('--ink-2')}">${d.items.length}</text>`;
-    const label = i === 0 ? 'Hôm nay' : `${dow[d.date.getDay()]} ${d.date.getDate()}/${d.date.getMonth() + 1}`;
-    out += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="11" fill="${css.getPropertyValue(i === 0 ? '--ink' : '--ink-3')}" ${i === 0 ? 'font-weight="600"' : ''}>${label}</text>`;
-    out += `<rect class="hit" data-i="${i}" x="${i * colW}" y="0" width="${colW}" height="${H}" fill="transparent"/>`;
-  });
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = out;
-  const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  svg.querySelectorAll('.hit').forEach(r => {
-    r.addEventListener('mousemove', ev => {
-      const d = days[+r.dataset.i];
-      if (!d.items.length) { tip.style.display = 'none'; return; }
-      tip.innerHTML = `<b>${d.date.toLocaleDateString('vi-VN', {weekday: 'long', day: 'numeric', month: 'numeric'})}</b><br>` +
-        d.items.map(it => `${esc(it.course_short)} · ${esc(it.title)}${it.mode === 'group' ? ' 👥' : ''}`).join('<br>');
-      const box = svg.getBoundingClientRect();
-      tip.style.display = 'block';
-      tip.style.left = Math.min(ev.clientX - box.left + 12, box.width - 330) + 'px';
-      tip.style.top = (ev.clientY - box.top + 12) + 'px';
-    });
-    r.addEventListener('mouseleave', () => tip.style.display = 'none');
-  });
-})();
+// ---- mail agent: approve / reject / revert
+$$('[data-decision]').forEach(b => b.onclick = async () => {
+  const li = b.closest('li'), out = b.closest('.mail').querySelector('.msg'), all = li.querySelectorAll('button');
+  if (!LIVE) { out.textContent = 'Mở trong BK Study Hub để duyệt.'; return; }
+  all.forEach(x => x.disabled = true);
+  try { await post('/api/mail-action', {id: li.dataset.action, decision: b.dataset.decision}); location.reload(); }
+  catch (e) { out.textContent = e.message || 'Không lưu được'; all.forEach(x => x.disabled = false); }
+});
+
+$$('[data-copy]').forEach(b => b.onclick = async () => {
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Đã chép'; } catch { b.textContent = 'Không chép được'; }
+  setTimeout(() => b.textContent = 'Chép lời nhắc', 2000);
+});
+if (LIVE && parent !== window && $('#goCourses')) { $('#goCourses').hidden = false; $('#goCourses button').onclick = () => parent.postMessage({type: 'bk-go', page: 'courses'}, location.origin); }
 </script>
 </body>
 </html>

@@ -174,6 +174,13 @@ def test_slip_is_read_and_must_match_its_own_total():
         mybk.parse_registered(slip(SP) + "Tổng số môn đăng ký: 3")
 
 
+def test_slip_keeps_an_internship_with_a_negative_class_size():
+    html = slip(SP, ("CO3335", "Thực tập", 2, "L01", "Chưa biết", (3, 4)))
+    at = html.rindex("80/80")
+    a, b = mybk.parse_registered(html[:at] + "56/-5" + html[at + 5:])
+    assert (a["code"], b["code"], b["group"], b["slots"], b["unscheduled"]) == ("SP1039", "CO3335", "L01", [], True)
+
+
 def test_review_sends_nothing_and_submit_sends_once(ready):
     r = mybk.review_draft(None)
     assert [(i["code"], i["ready"]) for i in r["items"]] == [("CO3017", True)] and ready.orders == []

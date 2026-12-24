@@ -126,7 +126,8 @@ def parse_slot(c: list[str]) -> dict | None:
 def parse_groups(html: str) -> list[dict]:
     out: list[dict] = []
     for attrs, c in _Rows(html).rows:
-        seats = re.fullmatch(r"(\d+)\s*/\s*(\d+)", c[1]) if len(c) == 9 else None
+        # internships print a negative class size, such as 56/-5
+        seats = re.fullmatch(r"(\d+)\s*/\s*(-?\d+)", c[1]) if len(c) == 9 else None
         if seats:
             m = re.search(r"dangKyNhomLopMonHoc\(this,\s*(\d+)", attrs.get("register", ""))
             out.append({"name": c[0], "nlmh": m[1] if m else "", "taken": int(seats[1]), "seats": int(seats[2]), "lang": c[2],

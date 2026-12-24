@@ -90,7 +90,7 @@ Nếu SSO có captcha hoặc OTP, bấm **Đăng nhập thủ công…** (CLI: `
 ### 3. Phân loại môn: tự nộp hay nhóm nộp
 
 - **UI:** tab *Môn học*. Với mỗi môn chọn *Tự nộp*, *Nhóm* (rồi điền tên người nộp) hoặc *Bỏ qua* (không theo dõi). Bấm **Lưu**, rồi **Cập nhật ngay**.
-- **Từng bài:** trên dashboard, bấm **✎ Đổi** ở thẻ deadline. Thay đổi được lưu và áp dụng ngay, không cần chạy lại. Bài đã *Bỏ qua* có thể bật lại ở tab *Môn học* → "N bài ▾".
+- **Từng bài:** trên dashboard, bấm **✎ Đổi** ở thẻ deadline. Thay đổi được lưu và áp dụng ngay, không cần chạy lại. Bài đã *Bỏ qua* có thể bật lại ở tab *Môn học* → **Xem N bài**.
 - **CLI:** `./bk setup` (hỏi đáp trong terminal), hoặc sửa tay `config.yaml`:
 
 ```yaml
@@ -159,7 +159,7 @@ Không phụ thuộc vào ai, không giới hạn số người dùng. Miễn ph
 
 ### 6. Tự chạy 9h · 15h · 21h
 
-- **UI:** tab *Lịch chạy & log* → **Đăng ký 9h · 15h · 21h**. Gỡ bằng **Gỡ lịch**.
+- **UI:** **Kết nối → Tự cập nhật** → **Bật tự cập nhật 9h, 15h, 21h**. Gỡ bằng **Gỡ lịch**.
 - **CLI:** `./scripts/install_task.sh` (gỡ: `./scripts/install_task.sh --uninstall`).
 
 Task tên `BK Study Hub` trong Windows Task Scheduler. Nếu máy tắt đúng giờ hẹn, task chạy bù ngay khi bạn đăng nhập Windows. Muốn đổi giờ, sửa `$Times` trong `scripts/install_task.ps1` rồi đăng ký lại.
@@ -170,15 +170,15 @@ Task tên `BK Study Hub` trong Windows Task Scheduler. Nếu máy tắt đúng g
 
 | Khu vực | Chức năng |
 |---|---|
-| Thanh trên cùng | **Cập nhật ngay** và thời gian lần chạy cuối |
-| **Hôm nay** | Lịch trong ngày từ Google Calendar cùng deadline, giờ trống để giữ chỗ làm bài, lịch thi sắp tới, mail cần duyệt |
+| Thanh bên trái | Các màn, giờ cập nhật gần nhất, lần tự cập nhật kế tiếp và nút chuyển giao diện **Sáng / Tối** (mặc định sáng) |
+| **Hôm nay** | Nút **Cập nhật ngay**. Lịch trong ngày từ Google Calendar cùng deadline, giờ trống để giữ chỗ làm bài, lịch thi sắp tới, mail cần duyệt |
 | **Lịch** | Lưới tuần: lịch học, lịch thi, deadline, tự học, cá nhân; bật tắt từng loại. Lịch học lấy thêm từ phiếu đăng ký mybk. Loại sự kiện được đoán từ tên, chỉnh ở `agenda.keywords` |
 | **Tài liệu** | Tìm chung tài liệu LMS và tệp trên máy theo môn. Đầu học kỳ, app tự tạo `Documents/HK2xx` với một thư mục cho mỗi môn trên LMS |
 | **Đăng ký môn** | Thời khóa biểu nháp: gõ mã môn để tra lớp trên mybk (lịch, phòng, sĩ số). Chọn nhóm cho từng môn, app báo trùng giờ (có xét tuần học). Các lớp đã đăng ký cũng hiện trên thời khóa biểu tạm. Bấm *Duyệt để đăng ký*, xem lại lần cuối rồi app mới gửi đăng ký **thật** lên mybk. App không đổi nhóm hay hủy môn. Chọn Thứ Hai của tuần 1 thì các lớp đã đăng ký hiện luôn trong *Hôm nay* và *Lịch* |
-| **Deadline** | Xem report. Bấm thẻ để mở bài trên LMS, bấm **✎ Đổi** để đổi người nộp hoặc bỏ qua riêng bài đó |
-| **Môn học** | Chọn *Tự nộp / Nhóm / Bỏ qua* cho từng môn và tên người nộp. "N bài ▾" để chỉnh từng bài |
-| **Tài khoản** | Tài khoản HCMUT, *Kiểm tra đăng nhập* / *Đăng nhập thủ công*, danh sách hộp thư và *Cấp quyền* Gmail, *Gửi thông báo thử* |
-| **Lịch chạy & log** | Đăng ký hoặc gỡ lịch, lần chạy kế tiếp, kết quả, log |
+| **Deadline** | Dải 14 ngày, bấm một ngày để xem riêng bài của ngày đó. Bấm tên bài để mở trên LMS, bấm nút người nộp để đổi người nộp hoặc bỏ qua riêng bài đó. Kèm mail giảng viên và nút chép lời nhắc cho nhóm |
+| **Kết nối → Môn học** | Chọn *Tự nộp / Nhóm / Bỏ qua* cho từng môn và tên người nộp. "N bài ▾" để chỉnh từng bài |
+| **Kết nối → Tài khoản** | Tài khoản HCMUT, *Kiểm tra đăng nhập* / *Đăng nhập thủ công*, danh sách hộp thư và *Cấp quyền* Gmail, *Gửi thông báo thử* |
+| **Kết nối → Tự cập nhật** | Bật hoặc gỡ lịch, lần chạy kế tiếp, kết quả, nhật ký kỹ thuật |
 
 ### CLI
 

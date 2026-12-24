@@ -25,6 +25,7 @@ from .mail import CLIENT_SECRET, _token_path
 from .state import State
 
 UI_HTML = Path(__file__).parent / "templates" / "ui.html"
+DASH_TEMPLATE = UI_HTML.with_name("dashboard.html.j2")
 FAVICON = PROJECT_DIR / "assets" / "favicon.png"
 ENV_PATH = PROJECT_DIR / ".env"
 LOG_PATH = PROJECT_DIR / "logs" / "bk-deadline-planner.log"
@@ -328,9 +329,15 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/dashboard":
             f = load_config().output_dir / "dashboard.html"
             if f.exists():
+                if f.stat().st_mtime < DASH_TEMPLATE.stat().st_mtime:  # drawn by an older app version
+                    try:
+                        from .cli import rerender_cached
+                        rerender_cached()
+                    except Exception as e:  # noqa: BLE001 - the old page is still readable
+                        print(f"Không vẽ lại được màn Deadline: {e}")
                 return self._send(200, f.read_bytes(), "text/html; charset=utf-8")
             return self._send(200, "<p style='font-family:sans-serif;color:#777;padding:24px'>"
-                                   "Chưa có dashboard. Bấm <b>Cập nhật ngay</b>.</p>".encode(), "text/html; charset=utf-8")
+                                   "Chưa có dữ liệu. Vào <b>Hôm nay</b>, bấm <b>Cập nhật ngay</b>.</p>".encode(), "text/html; charset=utf-8")
         if path == "/api/status":
             return self._json(status())
         if path == "/api/agenda":
